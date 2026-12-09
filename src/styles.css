@@ -470,3 +470,19 @@ table.t tbody tr:hover td{background:var(--surface-2)}
  .ci .btn.danger{justify-self:end;width:40px;min-height:36px;padding:0}
 }
 @media (max-width:760px){html:not(.sale-only) .sbar{bottom:calc(64px + env(safe-area-inset-bottom));padding-bottom:10px}html:not(.sale-only) .pos{padding-bottom:84px}html:not(.sale-only) .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}}
+
+/* Telefonda jadvallar kartochka ko'rinishida (ustun nomi har qatorda) */
+@media (max-width:760px){
+ table.t.cardy thead{display:none}
+ table.t.cardy,table.t.cardy tbody{display:block;width:100%}
+ table.t.cardy tr{display:grid;grid-template-columns:minmax(0,1fr);padding:10px 14px;border-bottom:1px solid var(--line)}
+ table.t.cardy tr:last-child{border-bottom:0}
+ table.t.cardy td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0;border:0;text-align:right;min-width:0}
+ table.t.cardy td::before{content:attr(data-label);color:var(--muted);font-size:13px;font-weight:500;text-align:left;flex:none;max-width:48%}
+ table.t.cardy td[data-label=""]::before,table.t.cardy td:first-child::before{display:none}
+ table.t.cardy td:first-child{justify-content:flex-start;text-align:left;font-size:16px;padding-bottom:4px}
+ table.t.cardy td[data-label=""]:empty{display:none}
+ table.t.cardy td[colspan]{justify-content:center;text-align:center}
+ table.t.cardy tr.click:hover td{background:none}
+ .tbl-wrap:has(table.cardy){overflow:visible}
+}

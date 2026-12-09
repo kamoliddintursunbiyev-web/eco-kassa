@@ -1675,6 +1675,31 @@ function addToCart(n, e = 1) {
     render());
 }
 var lastTab = null;
+// Telefonda jadval qatorlari kartochka bo'lib ko'rinadi: har katakka ustun nomi yoziladi (CSS: table.t.cardy).
+// Jadval sahifada ham, oynalarda ham paydo bo'lishi mumkin — shuning uchun DOM kuzatiladi.
+function xLabelTables(root) {
+  (root || document).querySelectorAll("table.t").forEach((tb) => {
+    let heads = [...tb.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+    if (!heads.length) return;
+    tb.classList.add("cardy");
+    tb.querySelectorAll("tbody tr").forEach((tr) => {
+      let k = 0;
+      [...tr.children].forEach((td) => {
+        td.hasAttribute("data-label") || td.setAttribute("data-label", td.colSpan > 1 ? "" : heads[k] || "");
+        k += td.colSpan || 1;
+      });
+    });
+  });
+}
+if (typeof MutationObserver == "function") {
+  let xLT = 0;
+  new MutationObserver(() => {
+    xLT ||
+      (xLT = requestAnimationFrame(() => {
+        ((xLT = 0), xLabelTables());
+      }));
+  }).observe(document.documentElement, { childList: !0, subtree: !0 });
+}
 function render(n) {
   if (state.gate) return;
   let e = qsel("#main"),
