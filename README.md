@@ -43,6 +43,8 @@ Keyin `index.html` bilan birga commit qiling. Telefonlar yangi versiyani olishi 
   kassadagi Gemini kaliti bilan taklif qiladi, keyin shtrix-kod (rasm yoki raqam; kodsiz tovarga `200…` kod beradi),
   toifa, kelish/sotish narxi, soni va muddatni so'raydi. Tasdiqlangach tovar `products` ga, qoldiq «Qoldiq tarixi»ga
   «Yangi tovar (Telegram bot)» deb yoziladi. Chala qoralama `botDrafts/{tgId}` da turadi, `/bekor` — bekor qilish.
+- **Rasxod** (`/rasxod` yoki «💸 Rasxod», faqat rahbar): summa, turi, qayerdan to'langani va izoh so'raladi,
+  `expenses` ga kassadagi «Xarajat» bilan bir xil yoziladi («Kassadagi naqd» smena naqdidan ayiriladi).
 - **Ogohlantirishlar** (Sozlamalar → «Telegram ogohlantirishlar»): katta chegirma, tannarxdan arzon sotuv, qaytarish,
   xarajat/to'lov tuzatilishi, kassada pul kam chiqishi. Rahbarning o'z harakatlari uchun xabar kelmaydi.
 - **Ovozli kunlik hisobot** (21:30, yoki `/ovoz`, «🔊 Ovozli hisobot» tugmasi). Ovoz uchun kalit:
