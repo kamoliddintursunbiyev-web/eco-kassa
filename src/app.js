@@ -562,7 +562,9 @@ function applyTheme(n) {
     ...raw,
   };
   raw.v !== 2 &&
-    ((n.accent = THEME_DEFAULT.accent), (n.side = THEME_DEFAULT.side), (n.bg = THEME_DEFAULT.bg));
+    ((n.accent = THEME_DEFAULT.accent), (n.side = THEME_DEFAULT.side), (n.bg = THEME_DEFAULT.bg), (n.custom = !1));
+  // custom: rahbar rang/fon/panelni o'zi tanlagan — standart (binafsha) dizayn o'rniga shu ranglar ishlatiladi.
+  document.documentElement.classList.toggle("theme-custom", !!n.custom);
   let e = themeCss(n);
   ((qsel("#themeVars").textContent = e),
     n.mode === "auto"
@@ -594,6 +596,7 @@ function applyTheme(n) {
         mode: n.mode,
         line: n.icons === "line",
         logo: n.logo,
+        custom: !!n.custom,
       }),
     );
   } catch {}
@@ -606,7 +609,8 @@ function themeSettingsHtml() {
       ...raw,
     };
   raw.v !== 2 &&
-    ((n.accent = THEME_DEFAULT.accent), (n.side = THEME_DEFAULT.side), (n.bg = THEME_DEFAULT.bg));
+    ((n.accent = THEME_DEFAULT.accent), (n.side = THEME_DEFAULT.side), (n.bg = THEME_DEFAULT.bg), (n.custom = !1));
+  let pick = (k, v) => !!n.custom && n[k] === v;
   return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Ko'rinish (dizayn)</h2></div><div class="panel-b" style="display:grid;gap:16px">
    <div><div class="l" style="margin-bottom:6px">Logotip (kassada, ilovada va kirish oynasida chiqadi)</div>
      <div style="display:flex;gap:12px;align-items:center">${n.logo ? `<img src="${n.logo}" alt="" style="width:64px;height:64px;border-radius:14px;object-fit:cover;background:#fff;border:1px solid var(--line)">` : `<span class="muted">Logotip yo'q</span>`}
@@ -618,12 +622,13 @@ function themeSettingsHtml() {
    ]
      .map(([e, t]) => `<button data-th="mode:${e}" aria-pressed="${n.mode === e}">${t}</button>`)
      .join("")}</span></div>
-   <div><div class="l" style="margin-bottom:6px">Asosiy rang (tugmalar, grafiklar)</div><div class="swatches">${ACCENTS.map(([e, t]) => `<button data-th="accent:${e}" aria-pressed="${n.accent === e}" style="background:${e}" aria-label="${t}" title="${t}"></button>`).join("")}<input type="color" id="thAccent" value="${n.accent}" aria-label="Boshqa rang"></div></div>
-   <div><div class="l" style="margin-bottom:6px">Yon panel va tepa paneli rangi</div><div class="swatches">${SIDE_COLORS.map(([e, t]) => `<button data-th="side:${e}" aria-pressed="${n.side === e}" style="background:${e}" aria-label="${t}" title="${t}"></button>`).join("")}<input type="color" id="thSide" value="${n.side}" aria-label="Boshqa rang"></div></div>
+   <div class="note">${n.custom ? "Siz tanlagan ranglar ishlatilmoqda. \xABStandartga qaytarish\xBB \u2014 standart dizaynga qaytaradi." : "Hozir standart dizayn (binafsha urg'u, oq yon panel). Quyidan rang, panel yoki fon tanlasangiz \u2014 o'shalar ishlatiladi."}</div>
+   <div><div class="l" style="margin-bottom:6px">Asosiy rang (tugmalar, grafiklar)</div><div class="swatches">${ACCENTS.map(([e, t]) => `<button data-th="accent:${e}" aria-pressed="${pick("accent", e)}" style="background:${e}" aria-label="${t}" title="${t}"></button>`).join("")}<input type="color" id="thAccent" value="${n.accent}" aria-label="Boshqa rang"></div></div>
+   <div><div class="l" style="margin-bottom:6px">Yon panel va tepa paneli rangi</div><div class="swatches">${SIDE_COLORS.map(([e, t]) => `<button data-th="side:${e}" aria-pressed="${pick("side", e)}" style="background:${e}" aria-label="${t}" title="${t}"></button>`).join("")}<input type="color" id="thSide" value="${n.side}" aria-label="Boshqa rang"></div></div>
    <div><div class="l" style="margin-bottom:6px">Orqa fon</div><div class="bgopt">${Object.entries(BG_PRESETS)
      .map(
        ([e, [t, i]]) =>
-         `<button data-th="bg:${e}" aria-pressed="${n.bg === e}" style="background:${i}">${t}</button>`,
+         `<button data-th="bg:${e}" aria-pressed="${pick("bg", e)}" style="background:${i}">${t}</button>`,
      )
      .join("")}</div></div>
    <div><div class="l" style="margin-bottom:6px">Ikonkalar</div><span class="seg"><button data-th="icons:emoji" aria-pressed="${n.icons === "emoji"}">\u{1F3E0} Rangli</button><button data-th="icons:line" aria-pressed="${n.icons === "line"}">Chiziqli</button></span></div>
@@ -636,6 +641,7 @@ function setThemeDraft(n, e) {
     ...THEME_DEFAULT,
     ...(themeDraft || state.settings.theme || {}),
     [n]: e,
+    ...(n === "accent" || n === "side" || n === "bg" ? { custom: !0 } : {}),
   }),
     applyTheme(themeDraft),
     render());
@@ -653,6 +659,7 @@ document.addEventListener("input", (n) => {
         ...THEME_DEFAULT,
         ...(themeDraft || state.settings.theme || {}),
         accent: n.target.value,
+        custom: !0,
       }),
       applyTheme(themeDraft)),
     n.target.id === "thSide" &&
@@ -660,6 +667,7 @@ document.addEventListener("input", (n) => {
         ...THEME_DEFAULT,
         ...(themeDraft || state.settings.theme || {}),
         side: n.target.value,
+        custom: !0,
       }),
       applyTheme(themeDraft)));
 });
@@ -2407,7 +2415,8 @@ function xPermRead() {
 }
 function xProdHead() {
   let o = isOwner(),
-    b = [];
+    b = [],
+    main = [];
   o &&
     b.push(
       '<button class="btn" data-act="expprod">⬇ Excelga</button><label class="btn" for="impProd" style="display:inline-block">⬆ Exceldan<input type="file" id="impProd" accept=".csv,text/csv" hidden></label><button class="btn" data-act="stocklog">Qoldiq tarixi</button>',
@@ -2418,12 +2427,13 @@ function xProdHead() {
   (o || xCan("intake")) && b.push('<button class="btn" data-x="order">\u{1F6D2} Buyurtma ro\'yxati</button>');
   b.push('<button class="btn" data-x="exp">⏳ Muddati</button>');
   xCan("labels") && b.push('<button class="btn" data-x="labels">\u{1F3F7} Yorliq chop etish</button>');
-  xCan("intake") && b.push('<button class="btn" data-act="intake">+ Kirim (yetkazib beruvchidan)</button>');
-  xCan("addProd") && b.push('<button class="btn primary" data-act="newprod">+ Yangi tovar</button>');
+  xCan("intake") && main.push('<button class="btn" data-act="intake">+ Kirim (yetkazib beruvchidan)</button>');
+  xCan("addProd") && main.push('<button class="btn primary" data-act="newprod">+ Yangi tovar</button>');
   o ||
     xCan("editStock") ||
     b.push(`<span class="muted" style="font-size:13px">Qoldiqni faqat ruxsati bor xodim o'zgartiradi</span>`);
-  return b.join("");
+  // Telefonda: asosiy tugmalar (Yangi tovar, Kirim) yuqorida, qolganlari bitta suriladigan qatorda.
+  return `<span class="acts-main">${main.join("")}</span><span class="acts">${b.join("")}</span>`;
 }
 
 /* ---------- Kirimlar tarixi (kim qabul qilgan) ---------- */
