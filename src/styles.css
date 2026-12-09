@@ -392,12 +392,12 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 /* Faqat yorug' rejimda: avval bu blok qorong'i rejimda ham yorug' ranglarni majburlab, qora fonda oq kartalar chiqarardi. */
 @media (prefers-color-scheme: light){
 :root:not([data-theme="dark"]):not(.theme-custom){
- --bg:#f4f5fa; --surface:#ffffff; --surface-2:#eef0f8; --line:#e4e7f1;
+ --bg:#f3f6fd; --surface:#ffffff; --surface-2:#eef2fb; --line:#e3e8f4;
  --fg:#171a2e; --muted:#6b708c;
- --accent:#5a55f5; --accent-fg:#ffffff; --accent-soft:#e9e9ff;
+ --accent:#3355e6; --accent-fg:#ffffff; --accent-soft:#e8edff;
  --ok:#1f9d63; --amber:#c46a14; --amber-soft:#fdf0df; --danger:#d4382f; --danger-soft:#fde8e6;
- --side-bg:#ffffff; --side-fg:#3a3e5a; --side-act:#e9e9ff; --r:12px;
- --s1:#5a55f5; --s2:#f08a3c; --s3:#1f9d63; --s4:#e6a700; --grid:#eceef6
+ --side-bg:#ffffff; --side-fg:#3a3e5a; --side-act:#e8edff; --r:12px;
+ --s1:#3355e6; --s2:#f08a3c; --s3:#1f9d63; --s4:#e6a700; --grid:#eceef6
 }
 :root:not([data-theme="dark"]):not(.theme-custom) .side{border-right:1px solid var(--line)}
 :root:not([data-theme="dark"]):not(.theme-custom) .side .brand{color:var(--fg)}
@@ -414,19 +414,19 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 :root:not([data-theme="dark"]):not(.theme-custom) .tabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
 :root:not([data-theme="dark"]):not(.theme-custom) .side>.btn,:root:not([data-theme="dark"]):not(.theme-custom) .side button[data-act="lock"]{background:var(--surface)!important;color:var(--fg)!important;border:1px solid var(--line)!important}
 :root:not([data-theme="dark"]):not(.theme-custom) .mtop{background:var(--surface);color:var(--fg);border-bottom:1px solid var(--line)}
-:root:not([data-theme="dark"]):not(.theme-custom) .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(90,85,245,.28)}
-:root:not([data-theme="dark"]):not(.theme-custom) .btn.primary:hover{filter:none;background:#4a45e6}
+:root:not([data-theme="dark"]):not(.theme-custom) .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(51,85,230,.30)}
+:root:not([data-theme="dark"]):not(.theme-custom) .btn.primary:hover{filter:none;background:#2946cf}
 :root:not([data-theme="dark"]):not(.theme-custom) .btn{border-radius:10px}
 :root:not([data-theme="dark"]):not(.theme-custom) .panel,:root:not([data-theme="dark"]):not(.theme-custom) .modal{border-color:var(--line)}
 
 }
 :root[data-theme="light"]:not(.theme-custom){
- --bg:#f4f5fa; --surface:#ffffff; --surface-2:#eef0f8; --line:#e4e7f1;
+ --bg:#f3f6fd; --surface:#ffffff; --surface-2:#eef2fb; --line:#e3e8f4;
  --fg:#171a2e; --muted:#6b708c;
- --accent:#5a55f5; --accent-fg:#ffffff; --accent-soft:#e9e9ff;
+ --accent:#3355e6; --accent-fg:#ffffff; --accent-soft:#e8edff;
  --ok:#1f9d63; --amber:#c46a14; --amber-soft:#fdf0df; --danger:#d4382f; --danger-soft:#fde8e6;
- --side-bg:#ffffff; --side-fg:#3a3e5a; --side-act:#e9e9ff; --r:12px;
- --s1:#5a55f5; --s2:#f08a3c; --s3:#1f9d63; --s4:#e6a700; --grid:#eceef6
+ --side-bg:#ffffff; --side-fg:#3a3e5a; --side-act:#e8edff; --r:12px;
+ --s1:#3355e6; --s2:#f08a3c; --s3:#1f9d63; --s4:#e6a700; --grid:#eceef6
 }
 :root[data-theme="light"]:not(.theme-custom) .side{border-right:1px solid var(--line)}
 :root[data-theme="light"]:not(.theme-custom) .side .brand{color:var(--fg)}
@@ -443,8 +443,8 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 :root[data-theme="light"]:not(.theme-custom) .tabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
 :root[data-theme="light"]:not(.theme-custom) .side>.btn,:root[data-theme="light"]:not(.theme-custom) .side button[data-act="lock"]{background:var(--surface)!important;color:var(--fg)!important;border:1px solid var(--line)!important}
 :root[data-theme="light"]:not(.theme-custom) .mtop{background:var(--surface);color:var(--fg);border-bottom:1px solid var(--line)}
-:root[data-theme="light"]:not(.theme-custom) .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(90,85,245,.28)}
-:root[data-theme="light"]:not(.theme-custom) .btn.primary:hover{filter:none;background:#4a45e6}
+:root[data-theme="light"]:not(.theme-custom) .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(51,85,230,.30)}
+:root[data-theme="light"]:not(.theme-custom) .btn.primary:hover{filter:none;background:#2946cf}
 :root[data-theme="light"]:not(.theme-custom) .btn{border-radius:10px}
 :root[data-theme="light"]:not(.theme-custom) .panel,:root[data-theme="light"]:not(.theme-custom) .modal{border-color:var(--line)}
 
@@ -518,3 +518,19 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 
 /* Telefonda qisqa sahifada sarlavha cho'ziladigan edi: qatorlar tepadan joylashadi */
 @media (max-width:900px){.app{align-content:start}}
+
+/* ===== Yorqin tungi rejim (standart dizayn, 2026-12): Mini App'lar bilan bir xil ko'k ===== */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not(.theme-custom){
+ --bg:#0b1222; --surface:#141d33; --surface-2:#1b2640; --line:#25304a; --fg:#eef3ff; --muted:#9aa7c4;
+ --accent:#4f6ef7; --accent-fg:#ffffff; --accent-soft:#1e2b4d; --ok:#34c98a; --amber:#f0a64a; --amber-soft:#3a2c18;
+ --danger:#ff6b72; --danger-soft:#3a1d24; --side-bg:#0f182c; --side-fg:#c9d3ea; --side-act:#1e2b4d; --grid:#22304a; --s1:#4f6ef7}}
+:root[data-theme="dark"]:not(.theme-custom){
+ --bg:#0b1222; --surface:#141d33; --surface-2:#1b2640; --line:#25304a; --fg:#eef3ff; --muted:#9aa7c4;
+ --accent:#4f6ef7; --accent-fg:#ffffff; --accent-soft:#1e2b4d; --ok:#34c98a; --amber:#f0a64a; --amber-soft:#3a2c18;
+ --danger:#ff6b72; --danger-soft:#3a1d24; --side-bg:#0f182c; --side-fg:#c9d3ea; --side-act:#1e2b4d; --grid:#22304a; --s1:#4f6ef7}
+:root[data-theme="dark"]:not(.theme-custom) .side nav.tabs button[aria-selected="true"]{background:#1e2b4d;color:#dfe6ff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not(.theme-custom) .side nav.tabs button[aria-selected="true"]{background:#1e2b4d;color:#dfe6ff}}
+/* Asosiy tugmalar yorqin gradient (standart dizayn) */
+:root:not(.theme-custom) .btn.primary{background:linear-gradient(135deg,var(--accent),#7a5cf5);border-color:transparent;color:#fff}
+:root:not(.theme-custom) .btn.primary:disabled{opacity:.5}
+.side .modebtn{background:rgba(255,255,255,.08);color:inherit;border-color:rgba(255,255,255,.15);margin-bottom:8px}

@@ -32,9 +32,10 @@
   <span class="spacer"></span>
   <div class="keys"><kbd>F2</kbd> qidiruv · <kbd>F4</kbd> naqd · <kbd>F8</kbd> karta<br><kbd>F9</kbd> sotish · <kbd>Esc</kbd> yopish</div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="conn" id="conn">Yuklanmoqda…</span><span id="srvBadge" style="font-size:12px;opacity:.85"></span></div>
+  <button class="btn modebtn" data-act="modetoggle" aria-label="Yorug' yoki tungi rejim">🌙 Tungi rejim</button>
   <button class="btn" data-act="lock" style="background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.15)">Qulflash (chiqish)</button>
 </aside>
-<header class="mtop"><span class="drop brandmark" aria-hidden="true"></span><b id="mShop">Eco Aroma</b><span class="spacer"></span><span class="mdot" id="mConn" title="Aloqa"></span><span id="mWho" class="muted" style="font-size:13px"></span><button class="btn sm" data-act="lock" aria-label="Qulflash">🔒</button></header>
+<header class="mtop"><span class="drop brandmark" aria-hidden="true"></span><b id="mShop">Eco Aroma</b><span class="spacer"></span><span class="mdot" id="mConn" title="Aloqa"></span><span id="mWho" class="muted" style="font-size:13px"></span><button class="btn sm modebtn" data-act="modetoggle" aria-label="Yorug' yoki tungi rejim">🌙</button><button class="btn sm" data-act="lock" aria-label="Qulflash">🔒</button></header>
 <main class="wrap" id="main"></main>
 <nav class="bnav" id="bnav">
   <button data-tab="bosh" data-owner><i data-ico="home" data-emo="🏠">🏠</i>Bosh</button>
@@ -48,8 +49,8 @@
 <div id="camRoot"></div>
 
 <script>window.ECO_FIREBASE_CONFIG={"apiKey":"AIzaSyDJdBD3zv0ic3WNetcxgZHoJB5eBjxw_cU","authDomain":"ecoaroma-kassa.firebaseapp.com","projectId":"ecoaroma-kassa","storageBucket":"ecoaroma-kassa.firebasestorage.app","messagingSenderId":"1059896821425","appId":"1:1059896821425:web:2c7ad393d5a907baff8490"};</script>
-<script>try{var t=JSON.parse(localStorage.getItem('eco.theme')||'null');if(t&&t.css){document.getElementById('themeVars').textContent=t.css;if(t.mode&&t.mode!=='auto')document.documentElement.setAttribute('data-theme',t.mode);if(t.line)document.documentElement.classList.add('icons-line');if(t.custom)document.documentElement.classList.add('theme-custom');}}catch(e){}</script>
-<script>/* Telegram ichida: avto mavzu Telegram rangiga (yorug'/qorong'i) moslanadi */try{var tp=new URLSearchParams(location.hash.slice(1)).get('tgWebAppThemeParams'),tm=JSON.parse(localStorage.getItem('eco.theme')||'null');if(tp){var bg=String(JSON.parse(tp).bg_color||'').replace('#','');if(bg.length===6){var L=0.299*parseInt(bg.slice(0,2),16)+0.587*parseInt(bg.slice(2,4),16)+0.114*parseInt(bg.slice(4,6),16),sc=L<128?'dark':'light';document.documentElement.dataset.tgScheme=sc;if(!tm||!tm.mode||tm.mode==='auto')document.documentElement.setAttribute('data-theme',sc)}}}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem('eco.theme')||'null');if(t&&t.css){document.getElementById('themeVars').textContent=t.css;if(t.mode&&t.mode!=='auto')document.documentElement.setAttribute('data-theme',t.mode);if(t.line)document.documentElement.classList.add('icons-line');if(t.custom)document.documentElement.classList.add('theme-custom');}var dm=localStorage.getItem('eco.mode');if(dm==='dark'||dm==='light')document.documentElement.setAttribute('data-theme',dm);}catch(e){}</script>
+<script>/* Telegram ichida: avto mavzu Telegram rangiga (yorug'/qorong'i) moslanadi */try{var tp=new URLSearchParams(location.hash.slice(1)).get('tgWebAppThemeParams'),tm=JSON.parse(localStorage.getItem('eco.theme')||'null');if(tp){var bg=String(JSON.parse(tp).bg_color||'').replace('#','');if(bg.length===6){var L=0.299*parseInt(bg.slice(0,2),16)+0.587*parseInt(bg.slice(2,4),16)+0.114*parseInt(bg.slice(4,6),16),sc=L<128?'dark':'light';document.documentElement.dataset.tgScheme=sc;var dm2=localStorage.getItem('eco.mode');if(dm2!=='dark'&&dm2!=='light'&&(!tm||!tm.mode||tm.mode==='auto'))document.documentElement.setAttribute('data-theme',sc)}}}catch(e){}</script>
 <script>/*@BUNDLE*/</script>
 <script>if(location.protocol.startsWith("http")&&"serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(function(reg){
   function ask(){ if(document.getElementById("updBar")) return; var d=document.createElement("div"); d.id="updBar"; d.className="upd"; d.innerHTML='Yangi versiya tayyor <button class="btn sm">Yangilash</button>'; d.querySelector("button").onclick=function(){ location.reload(); }; document.body.appendChild(d); }

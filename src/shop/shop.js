@@ -68,7 +68,7 @@ function listView() {
     return `<div class="item ${p.inStock ? "" : "off"}"><button class="open" data-open="${esc(p.id)}" aria-label="${esc(p.name)}">${pic(p)}<span class="nm">${esc(p.name)}<small>${p.inStock ? money(p.price) + " so'm" : "Hozircha yo'q"}</small></span></button>
       ${p.inStock ? (q ? stepper(p.id, q) : `<button class="add" data-inc="${esc(p.id)}">Savatga</button>`) : ""}</div>`;
   }).join("")}</div>`;
-  return `<header class="hero"><img src="logo.png" alt="Eco Aroma"><div><h1>Eco Aroma</h1><p>Tabiiy kosmetika va atirlar. Buyurtma bering — tayyorlab qo'yamiz</p></div></header>
+  return `<header class="hero"><img src="logo.png" alt="Eco Aroma"><div><h1>Eco Aroma</h1><p>Tabiiy kosmetika va atirlar. Buyurtma bering — tayyorlab qo'yamiz</p></div>${modeButton()}</header>
     <div class="sticky"><input class="search" id="q" type="search" placeholder="Qidirish: atir, krem, шампунь…" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">
     ${cats.length > 1 ? `<div class="chips"><button data-c="" class="${S.c ? "" : "on"}">Hammasi</button>${cats.map((c) => `<button data-c="${esc(c)}" class="${S.c === c ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : ""}</div>
     ${body}${cartBar()}`;
@@ -108,6 +108,20 @@ function sheetView(p) {
     <h2>${esc(p.name)}</h2>${p.cat ? `<p class="muted">${esc(p.cat)}</p>` : ""}
     <p class="price">${p.inStock ? money(p.price) + " so'm" : "Hozircha yo'q"}</p>
     ${p.inStock ? (q ? stepper(p.id, q, true) : `<button class="go" data-inc="${esc(p.id)}">Savatga qo'shish</button>`) : ""}</div>`;
+}
+
+// ---------- Yorug' / tungi rejim ----------
+const isDark = () => (document.documentElement.dataset.scheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+function modeButton() {
+  return `<button class="mode" data-mode aria-label="${isDark() ? "Yorug' rejimga o'tish" : "Tungi rejimga o'tish"}">${isDark() ? "☀️" : "🌙"}</button>`;
+}
+function toggleMode() {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.dataset.scheme = next;
+  try { localStorage.setItem("eco.mode", next); } catch { /* xotira yopiq */ }
+  const bg = next === "dark" ? "#0b1222" : "#f3f6fd";
+  call(() => { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); });
+  haptic.tap(); render();
 }
 
 // ---------- Telegram tugmalari ----------
@@ -196,6 +210,7 @@ document.addEventListener("click", (e) => {
   if (d.view) { if (S.view === "cart") readForm(); go(d.view); return; }
   if (d.clear !== undefined) { saveCart({}); render(); return; }
   if (d.contact !== undefined) { askContact(); return; }
+  if (d.mode !== undefined) { toggleMode(); return; }
   if (d.close !== undefined) { if (tg && tg.close) tg.close(); else go("list"); }
 });
 document.addEventListener("input", (e) => {

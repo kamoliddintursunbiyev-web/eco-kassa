@@ -567,11 +567,14 @@ function applyTheme(n) {
   document.documentElement.classList.toggle("theme-custom", !!n.custom);
   let e = themeCss(n);
   ((qsel("#themeVars").textContent = e),
-    n.mode === "auto"
-      ? document.documentElement.dataset.tgScheme
-        ? document.documentElement.setAttribute("data-theme", document.documentElement.dataset.tgScheme)
-        : document.documentElement.removeAttribute("data-theme")
-      : document.documentElement.setAttribute("data-theme", n.mode),
+    xDevMode()
+      ? document.documentElement.setAttribute("data-theme", xDevMode())
+      : n.mode === "auto"
+        ? document.documentElement.dataset.tgScheme
+          ? document.documentElement.setAttribute("data-theme", document.documentElement.dataset.tgScheme)
+          : document.documentElement.removeAttribute("data-theme")
+        : document.documentElement.setAttribute("data-theme", n.mode),
+    xModeIcons(),
     document.documentElement.classList.toggle("icons-line", n.icons === "line"),
     document.querySelectorAll("#bnav i[data-ico]").forEach((r) => {
       r.innerHTML = n.icons === "line" ? svgIcon(r.dataset.ico) : r.dataset.emo;
@@ -600,6 +603,26 @@ function applyTheme(n) {
       }),
     );
   } catch {}
+}
+// Qurilmadagi ☀️/🌙 tanlovi (eco.mode, do'kon bilan umumiy) — rahbar sozlamasidan ustun.
+function xDevMode() {
+  try {
+    let v = localStorage.getItem("eco.mode");
+    return v === "dark" || v === "light" ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+function xIsDark() {
+  let a = document.documentElement.getAttribute("data-theme");
+  return a ? a === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function xModeIcons() {
+  let d = xIsDark();
+  document.querySelectorAll(".modebtn").forEach((b) => {
+    b.textContent = b.closest(".mtop") ? (d ? "\u2600\uFE0F" : "\u{1F319}") : d ? "\u2600\uFE0F Yorug' rejim" : "\u{1F319} Tungi rejim";
+    b.setAttribute("aria-label", d ? "Yorug' rejimga o'tish" : "Tungi rejimga o'tish");
+  });
 }
 var themeDraft = null;
 function themeSettingsHtml() {
@@ -9519,6 +9542,13 @@ document.addEventListener("click", async (n) => {
     }),
       render(),
       fv());
+  } else if (i === "modetoggle") {
+    try {
+      localStorage.setItem("eco.mode", xIsDark() ? "light" : "dark");
+    } catch (e) {}
+    (applyTheme(themeDraft || state.settings.theme), render());
+    let bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+    bg && xTgPost("web_app_set_header_color", { color: "#" + bg.slice(0, 3).map((x) => (+x).toString(16).padStart(2, "0")).join("") });
   } else if (i === "sstep") {
     ((state.sstep = state.cart.length ? Math.min(3, Math.max(1, +t.to || 1)) : 1), render());
     let top = qsel(".steps") || qsel("#main");
