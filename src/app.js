@@ -976,6 +976,9 @@ async function vT() {
   ((state._imp2 = null), closeModal(), toast(`${t} ta tovar yuklandi`));
 }
 var isMobile = () => window.matchMedia("(max-width:760px)").matches;
+var xTouch = () => window.matchMedia("(pointer:coarse)").matches;
+// Telegram ichidagi kassa telefonda 3 qadam: 1 Tovarlar -> 2 Mijoz -> 3 To'lov.
+var xSteps = () => xSaleOnly && window.matchMedia("(max-width:900px)").matches;
 document.addEventListener("click", (n) => {
   let e = n.target.closest("#bnav button");
   if (e) {
@@ -1749,8 +1752,9 @@ function render(n) {
       } catch {}
     }
   } else if (state.tab === "sotuv" && (n || lastTab !== "sotuv")) {
+    // Kompyuterda skaner uchun qidiruvga qaytadi; telefonda klaviatura faqat qidiruv bosilganda chiqadi.
     let r = qsel("#scan");
-    r && r.focus();
+    r && !xTouch() && r.focus();
   }
   (state.tab === "inventar" &&
     lastTab !== "inventar" &&
@@ -1863,7 +1867,10 @@ function pageSale() {
     </div>`,
       )
       .join("");
-  return `<div class="pos">
+  let st = xSteps();
+  st && !state.cart.length && (state.sstep = 1);
+  st && !state.sstep && (state.sstep = 1);
+  return `<div class="pos${st ? ` step step-${state.sstep}` : ""}">${st ? xStepNav() : ""}
    <section>
      <div class="scan"><input id="scan" class="f" placeholder="Tovar nomi yoki shtrix-kod" value="${esc(state.q)}" autocomplete="off" aria-label="Qidirish yoki shtrix-kod">${hasCamScanner() ? '<button class="btn" data-act="camscan" aria-label="Kamera bilan skanerlash" title="Kamera bilan skanerlash">\u{1F4F7}</button>' : ""}</div>
      ${state.loaded ? (e.length ? `<div class="grid">${r}</div>` : `<div class="empty">${n ? "Hech narsa topilmadi." : "Hali tovar yo'q. \xABTovarlar va qoldiq\xBB bo'limida qo'shing."}</div>`) : '<div class="empty">Tovarlar yuklanmoqda\u2026</div>'}
@@ -1900,13 +1907,26 @@ function pageSale() {
        ${t.cbEarn && state.cart.length ? `<div class="r"><span class="muted">Keshbek yoziladi</span><span class="num" style="color:var(--ok);font-weight:700">+${money(t.cbEarn)}</span></div>` : ""}
        ${t.change ? `<div class="r"><span class="muted">Qaytim</span><span class="num" style="font-weight:700">${money(t.change)}</span></div>` : ""}
        ${t.debt && state.cart.length && (i || xPaidAny()) ? `<div class="r"><span style="color:var(--danger);font-weight:600">Qarzga yoziladi</span><span class="num" style="color:var(--danger);font-weight:700">${money(t.debt)}</span></div>` : ""}
-       ${t.debt && state.cart.length && !i ? `<div class="note">${xPaidAny() ? "Qolgan summani qarzga yozish uchun mijozni tanlang." : "To'lovni kiriting yoki \xABHammasi naqd\xBB / \xABHammasi karta\xBB ni bosing."}</div>` : ""}
+       ${t.debt && state.cart.length && !i ? `<div class="note">${xPaidAny() ? "Qolgan summani qarzga yozish uchun mijozni tanlang." : xSteps() ? "Pastdagi \xABNaqd\xBB yoki \xABKarta\xBB bir bosishda sotadi. Aralash to'lovda summalarni yozing." : "To'lovni kiriting yoki \xABHammasi naqd\xBB / \xABHammasi karta\xBB ni bosing."}</div>` : ""}
        <button class="btn primary" data-act="sell" ${!state.cart.length || (t.debt && !i) ? "disabled" : ""} style="padding:15px;font-size:18px">Sotish \xB7 ${money(t.total)} so'm <kbd>F9</kbd></button>
      </div>
    </aside></div>${xSaleBar(t, i)}`;
 }
 // Telefonda pastki savat paneli: soni, summa va bir bosishda sotish (naqd / karta).
 // To'lov qo'lda kiritilgan bo'lsa (aralash, keshbek, sertifikat) — oddiy «Sotish» tugmasi.
+function xStepNav() {
+  let c = !state.cart.length;
+  return `<nav class="steps" aria-label="Sotuv qadamlari">${[
+    [1, "Tovarlar"],
+    [2, "Mijoz"],
+    [3, "To'lov"],
+  ]
+    .map(
+      ([k, l]) =>
+        `<button data-act="sstep" data-to="${k}" ${state.sstep === k ? 'aria-current="step"' : ""} ${k > 1 && c ? "disabled" : ""}><b>${k}</b>${l}</button>`,
+    )
+    .join("")}</nav>`;
+}
 function xPaidAny() {
   return !!(num(state.pay.cash) || num(state.pay.card) || num(state.pay.cb) || state.pay.cert);
 }
@@ -1914,6 +1934,15 @@ function xSaleBar(t, client) {
   if (!state.cart.length) return "";
   let paid = xPaidAny(),
     sum = `<button class="sbar-sum" data-act="tocart" aria-label="Savatni ochish"><b>Savat \xB7 ${money(t.count)} dona</b><span class="num">${money(t.total)} so'm</span></button>`;
+  if (xSteps()) {
+    let sumTo = (k, lbl) =>
+      `<button class="sbar-sum" data-act="sstep" data-to="${k}"><b>${lbl} \xB7 ${money(t.count)} dona</b><span class="num">${money(t.total)} so'm</span></button>`;
+    if (state.sstep === 1)
+      return `<div class="sbar">${sumTo(2, "Savat")}<button class="btn primary" data-act="sstep" data-to="2">Davom etish \u2192</button></div>`;
+    if (state.sstep === 2)
+      return `<div class="sbar"><button class="btn icon" data-act="sstep" data-to="1" aria-label="Tovarlarga qaytish">\u2190</button>${sumTo(2, "Savat")}<button class="btn primary" data-act="sstep" data-to="3">${client ? "To'lovga \u2192" : "Mijozsiz \u2192"}</button></div>`;
+    sum = sumTo(3, "To'lanadi");
+  }
   if (paid)
     return `<div class="sbar">${sum}<button class="btn primary" data-act="sell" ${t.debt && !client ? "disabled" : ""}>${t.debt ? "Qarz bilan sotish" : "Sotish"}</button></div>`;
   return `<div class="sbar">${sum}<button class="btn" data-act="qsell" data-how="card">\u{1F4B3} Karta</button><button class="btn primary" data-act="qsell" data-how="cash">\u{1F4B5} Naqd</button></div>`;
@@ -9057,6 +9086,7 @@ async function fv() {
         cb: "",
       }),
       (state.q = ""),
+      (state.sstep = 1),
       render(!0),
       toast(`Sotildi \xB7 ${money(n.total)} so'm`),
       xTgPost("web_app_trigger_haptic_feedback", { type: "notification", notification_type: "success" }),
@@ -9083,7 +9113,10 @@ document.addEventListener("click", async (n) => {
   if (!e) return;
   let t = e.dataset;
   if (t.add) {
-    (addToCart(state.products[t.add]), (state.q = ""), render(!0));
+    (xTouch() && document.activeElement && document.activeElement.blur && document.activeElement.blur(),
+      addToCart(state.products[t.add]),
+      (state.q = ""),
+      render(!0));
     return;
   }
   if (t.rm != null) {
@@ -9486,6 +9519,10 @@ document.addEventListener("click", async (n) => {
     }),
       render(),
       fv());
+  } else if (i === "sstep") {
+    ((state.sstep = state.cart.length ? Math.min(3, Math.max(1, +t.to || 1)) : 1), render());
+    let top = qsel(".steps") || qsel("#main");
+    top && top.scrollIntoView({ block: "start" });
   } else if (i === "tocart") {
     let c = qsel(".cart");
     c && c.scrollIntoView({ behavior: "smooth", block: "start" });

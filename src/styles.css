@@ -496,3 +496,25 @@ table.t tbody tr:hover td{background:var(--surface-2)}
  .acts::-webkit-scrollbar{display:none}
  .acts .btn{white-space:nowrap;flex:none}
 }
+
+/* Telegram kassa, telefonda 3 qadam: Tovarlar -> Mijoz -> To'lov */
+.steps{display:none}
+@media (max-width:900px){
+ .pos.step{display:block}
+ .pos.step .steps{display:flex;gap:6px;position:sticky;top:0;z-index:20;background:var(--bg);padding:2px 0 10px;margin-bottom:4px}
+ .steps button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:12px;padding:9px 4px;font-weight:600;font-size:14px;min-height:42px}
+ .steps button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2);font-size:12px}
+ .steps button[aria-current]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+ .steps button[aria-current] b{background:var(--accent);color:var(--accent-fg)}
+ .steps button:disabled{opacity:.45}
+ .pos.step-1>aside{display:none}
+ .pos.step-2>section,.pos.step-3>section{display:none}
+ .pos.step-2 .cart .tot,.pos.step-2 .cart .pay{display:none}
+ .pos.step-2 .client-box{order:-1}
+ .pos.step-3 .cart .panel-h,.pos.step-3 .cart .cart-items,.pos.step-3 .cart .held,.pos.step-3 .client-box:has(#clientQ){display:none}
+ .pos.step .cart{position:static;max-height:none}
+ .sbar .btn.icon{width:50px;padding:0;font-size:22px;flex:none}
+}
+
+/* Telefonda qisqa sahifada sarlavha cho'ziladigan edi: qatorlar tepadan joylashadi */
+@media (max-width:900px){.app{align-content:start}}
