@@ -389,6 +389,8 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* ===== Linko uslubi: indigo urg'u, oq yon menyu, yumshoq kartalar (v26) ===== */
+/* Faqat yorug' rejimda: avval bu blok qorong'i rejimda ham yorug' ranglarni majburlab, qora fonda oq kartalar chiqarardi. */
+@media (prefers-color-scheme: light){
 :root:not([data-theme="dark"]){
  --bg:#f4f5fa; --surface:#ffffff; --surface-2:#eef0f8; --line:#e4e7f1;
  --fg:#171a2e; --muted:#6b708c;
@@ -417,6 +419,54 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 :root:not([data-theme="dark"]) .btn{border-radius:10px}
 :root:not([data-theme="dark"]) .panel,:root:not([data-theme="dark"]) .modal{border-color:var(--line)}
 
+}
+:root[data-theme="light"]{
+ --bg:#f4f5fa; --surface:#ffffff; --surface-2:#eef0f8; --line:#e4e7f1;
+ --fg:#171a2e; --muted:#6b708c;
+ --accent:#5a55f5; --accent-fg:#ffffff; --accent-soft:#e9e9ff;
+ --ok:#1f9d63; --amber:#c46a14; --amber-soft:#fdf0df; --danger:#d4382f; --danger-soft:#fde8e6;
+ --side-bg:#ffffff; --side-fg:#3a3e5a; --side-act:#e9e9ff; --r:12px;
+ --s1:#5a55f5; --s2:#f08a3c; --s3:#1f9d63; --s4:#e6a700; --grid:#eceef6
+}
+:root[data-theme="light"] .side{border-right:1px solid var(--line)}
+:root[data-theme="light"] .side .brand{color:var(--fg)}
+:root[data-theme="light"] .side .brand small{color:var(--muted)}
+:root[data-theme="light"] .side .drop,:root[data-theme="light"] .mtop .drop{background:var(--accent)}
+:root[data-theme="light"] .clock{color:var(--fg)}
+:root[data-theme="light"] .who{background:var(--surface-2);color:var(--fg)}
+:root[data-theme="light"] .who small{color:var(--muted)}
+:root[data-theme="light"] .box{background:var(--accent-soft);color:var(--muted)}
+:root[data-theme="light"] .box b{color:var(--accent)}
+:root[data-theme="light"] .keys{color:var(--muted)}
+:root[data-theme="light"] .tabs button{opacity:1;color:var(--side-fg)}
+:root[data-theme="light"] .tabs button:hover{background:var(--surface-2)}
+:root[data-theme="light"] .tabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
+:root[data-theme="light"] .side>.btn,:root[data-theme="light"] .side button[data-act="lock"]{background:var(--surface)!important;color:var(--fg)!important;border:1px solid var(--line)!important}
+:root[data-theme="light"] .mtop{background:var(--surface);color:var(--fg);border-bottom:1px solid var(--line)}
+:root[data-theme="light"] .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(90,85,245,.28)}
+:root[data-theme="light"] .btn.primary:hover{filter:none;background:#4a45e6}
+:root[data-theme="light"] .btn{border-radius:10px}
+:root[data-theme="light"] .panel,:root[data-theme="light"] .modal{border-color:var(--line)}
+
 /* Telegram ichidagi kassa: faqat Sotuv */
 .sale-only .bnav,.sale-only #tabs,.sale-only .side .keys{display:none!important}
 .sale-only main{padding-bottom:16px!important}
+
+/* Telefonda sotuv: pastki savat paneli, ixcham kartalar (2026-12) */
+.sbar{display:none}
+@media (pointer:coarse){kbd{display:none}}
+@media (max-width:900px){
+ .sbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:29;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.08)}
+ .sbar-sum{flex:1;min-width:0;display:grid;text-align:left;border:0;background:none;color:var(--fg);padding:2px 4px;line-height:1.15;cursor:pointer}
+ .sbar-sum b{font-size:12.5px;font-weight:600;color:var(--muted)}
+ .sbar-sum span{font-size:21px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .sbar .btn{min-height:50px;padding:0 16px;font-size:16px;font-weight:650;border-radius:14px;white-space:nowrap}
+ .pos{padding-bottom:96px}
+ .toast{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+ .pos .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+ .pos .card{padding:8px 8px 10px;min-height:0}
+ .pos .card .ph{aspect-ratio:4/3}
+ .pos .card .ph.none{aspect-ratio:auto;height:56px;font-size:20px}
+ .ci .btn.danger{justify-self:end;width:40px;min-height:36px;padding:0}
+}
+@media (max-width:760px){html:not(.sale-only) .sbar{bottom:calc(64px + env(safe-area-inset-bottom));padding-bottom:10px}html:not(.sale-only) .pos{padding-bottom:84px}html:not(.sale-only) .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}}

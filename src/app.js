@@ -566,7 +566,9 @@ function applyTheme(n) {
   let e = themeCss(n);
   ((qsel("#themeVars").textContent = e),
     n.mode === "auto"
-      ? document.documentElement.removeAttribute("data-theme")
+      ? document.documentElement.dataset.tgScheme
+        ? document.documentElement.setAttribute("data-theme", document.documentElement.dataset.tgScheme)
+        : document.documentElement.removeAttribute("data-theme")
       : document.documentElement.setAttribute("data-theme", n.mode),
     document.documentElement.classList.toggle("icons-line", n.icons === "line"),
     document.querySelectorAll("#bnav i[data-ico]").forEach((r) => {
@@ -1651,6 +1653,7 @@ function cartTotals() {
 }
 function addToCart(n, e = 1) {
   if (!n) return;
+  xTgPost("web_app_trigger_haptic_feedback", { type: "selection_change" });
   let t = state.cart.find((r) => r.pid === n.id),
     i = (t ? t.qty : 0) + e;
   if (num(n.qty) - i < 0) {
@@ -1829,7 +1832,7 @@ function pageSale() {
       .join("");
   return `<div class="pos">
    <section>
-     <div class="scan"><input id="scan" class="f" placeholder="Shtrix-kodni skanerlang yoki nomini yozing" value="${esc(state.q)}" autocomplete="off" aria-label="Qidirish yoki shtrix-kod">${hasCamScanner() ? '<button class="btn" data-act="camscan" aria-label="Kamera bilan skanerlash" title="Kamera bilan skanerlash">\u{1F4F7}</button>' : ""}</div>
+     <div class="scan"><input id="scan" class="f" placeholder="Tovar nomi yoki shtrix-kod" value="${esc(state.q)}" autocomplete="off" aria-label="Qidirish yoki shtrix-kod">${hasCamScanner() ? '<button class="btn" data-act="camscan" aria-label="Kamera bilan skanerlash" title="Kamera bilan skanerlash">\u{1F4F7}</button>' : ""}</div>
      ${state.loaded ? (e.length ? `<div class="grid">${r}</div>` : `<div class="empty">${n ? "Hech narsa topilmadi." : "Hali tovar yo'q. \xABTovarlar va qoldiq\xBB bo'limida qo'shing."}</div>`) : '<div class="empty">Tovarlar yuklanmoqda\u2026</div>'}
    </section>
    <aside class="panel cart" aria-label="Savat">
@@ -1863,11 +1866,24 @@ function pageSale() {
      <div class="tot" style="padding-top:0">
        ${t.cbEarn && state.cart.length ? `<div class="r"><span class="muted">Keshbek yoziladi</span><span class="num" style="color:var(--ok);font-weight:700">+${money(t.cbEarn)}</span></div>` : ""}
        ${t.change ? `<div class="r"><span class="muted">Qaytim</span><span class="num" style="font-weight:700">${money(t.change)}</span></div>` : ""}
-       ${t.debt && state.cart.length ? `<div class="r"><span style="color:var(--danger);font-weight:600">Qarzga yoziladi</span><span class="num" style="color:var(--danger);font-weight:700">${money(t.debt)}</span></div>` : ""}
-       ${t.debt && state.cart.length && !i ? '<div class="note">Qarzga sotish uchun mijozni tanlang.</div>' : ""}
+       ${t.debt && state.cart.length && (i || xPaidAny()) ? `<div class="r"><span style="color:var(--danger);font-weight:600">Qarzga yoziladi</span><span class="num" style="color:var(--danger);font-weight:700">${money(t.debt)}</span></div>` : ""}
+       ${t.debt && state.cart.length && !i ? `<div class="note">${xPaidAny() ? "Qolgan summani qarzga yozish uchun mijozni tanlang." : "To'lovni kiriting yoki \xABHammasi naqd\xBB / \xABHammasi karta\xBB ni bosing."}</div>` : ""}
        <button class="btn primary" data-act="sell" ${!state.cart.length || (t.debt && !i) ? "disabled" : ""} style="padding:15px;font-size:18px">Sotish \xB7 ${money(t.total)} so'm <kbd>F9</kbd></button>
      </div>
-   </aside></div>`;
+   </aside></div>${xSaleBar(t, i)}`;
+}
+// Telefonda pastki savat paneli: soni, summa va bir bosishda sotish (naqd / karta).
+// To'lov qo'lda kiritilgan bo'lsa (aralash, keshbek, sertifikat) — oddiy «Sotish» tugmasi.
+function xPaidAny() {
+  return !!(num(state.pay.cash) || num(state.pay.card) || num(state.pay.cb) || state.pay.cert);
+}
+function xSaleBar(t, client) {
+  if (!state.cart.length) return "";
+  let paid = xPaidAny(),
+    sum = `<button class="sbar-sum" data-act="tocart" aria-label="Savatni ochish"><b>Savat \xB7 ${money(t.count)} dona</b><span class="num">${money(t.total)} so'm</span></button>`;
+  if (paid)
+    return `<div class="sbar">${sum}<button class="btn primary" data-act="sell" ${t.debt && !client ? "disabled" : ""}>${t.debt ? "Qarz bilan sotish" : "Sotish"}</button></div>`;
+  return `<div class="sbar">${sum}<button class="btn" data-act="qsell" data-how="card">\u{1F4B3} Karta</button><button class="btn primary" data-act="qsell" data-how="cash">\u{1F4B5} Naqd</button></div>`;
 }
 function pageProducts() {
   let n = (state.tq || "").toLowerCase(),
@@ -2301,6 +2317,20 @@ var xSaleOnly = (() => {
   }
 })();
 xSaleOnly && document.documentElement.classList.add("sale-only");
+// Telegram ilovasiga hodisa yuborish (SDK siz): tebranish, to'liq ekran, pastga surib yopilmaslik.
+function xTgPost(type, data) {
+  if (!/tgWebAppData=/.test(location.hash) && !xTgPost.on) return;
+  xTgPost.on = !0;
+  try {
+    let d = JSON.stringify(data || {});
+    if (window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent) window.TelegramWebviewProxy.postEvent(type, d);
+    else if (window.external && "notify" in window.external) window.external.notify(JSON.stringify({ eventType: type, eventData: data || {} }));
+    else if (window.parent !== window) window.parent.postMessage(JSON.stringify({ eventType: type, eventData: data || {} }), "https://web.telegram.org");
+  } catch (e) {}
+}
+xTgPost("web_app_ready");
+xTgPost("web_app_expand");
+xTgPost("web_app_setup_swipe_behavior", { allow_vertical_swipe: !1 });
 function xTabOk(t) {
   if (xSaleOnly) return t === "sotuv";
   if (isOwner()) return !0;
@@ -8994,6 +9024,7 @@ async function fv() {
       (state.q = ""),
       render(!0),
       toast(`Sotildi \xB7 ${money(n.total)} so'm`),
+      xTgPost("web_app_trigger_haptic_feedback", { type: "notification", notification_type: "success" }),
       hv({
         id: i,
         ...r,
@@ -9409,6 +9440,20 @@ document.addEventListener("click", async (n) => {
       card: String(r.total - r.cb - r.cert),
     }),
       render());
+  } else if (i === "qsell") {
+    let r = cartTotals(),
+      rest = String(Math.max(0, r.total - r.cb - r.cert));
+    ((state.pay = {
+      cert: state.pay.cert,
+      cb: state.pay.cb,
+      cash: t.how === "cash" ? rest : "",
+      card: t.how === "card" ? rest : "",
+    }),
+      render(),
+      fv());
+  } else if (i === "tocart") {
+    let c = qsel(".cart");
+    c && c.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (i === "allcb") {
     let r = cartTotals();
     ((state.pay.cb = String(Math.min(r.cbAvail, r.total))), render());
