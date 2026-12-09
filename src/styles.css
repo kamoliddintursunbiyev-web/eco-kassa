@@ -416,3 +416,7 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 :root:not([data-theme="dark"]) .btn.primary:hover{filter:none;background:#4a45e6}
 :root:not([data-theme="dark"]) .btn{border-radius:10px}
 :root:not([data-theme="dark"]) .panel,:root:not([data-theme="dark"]) .modal{border-color:var(--line)}
+
+/* Telegram ichidagi kassa: faqat Sotuv */
+.sale-only .bnav,.sale-only #tabs,.sale-only .side .keys{display:none!important}
+.sale-only main{padding-bottom:16px!important}

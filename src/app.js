@@ -1561,6 +1561,7 @@ function cv() {
   qsel("#clock").textContent = pad2(n.getHours()) + ":" + pad2(n.getMinutes());
 }
 function switchTab(n) {
+  xSaleOnly && (n = "sotuv");
   (themeDraft && n !== "sozlama" && ((themeDraft = null), applyTheme(state.settings.theme)),
     (state.tab = n),
     document
@@ -2290,7 +2291,17 @@ function xMaxDisc() {
     p = me && me.perms;
   return p && p.maxDisc != null ? num(p.maxDisc) : num((state.settings || {}).maxDisc ?? 10);
 }
+// Telegram ichidagi «💳 Kassa» (bot ?mode=sotuv bilan ochadi): faqat Sotuv bo'limi ko'rinadi.
+var xSaleOnly = (() => {
+  try {
+    return /[?&]mode=sotuv\b/.test(location.search) || /tgWebApp/.test(location.hash);
+  } catch (e) {
+    return !1;
+  }
+})();
+xSaleOnly && document.documentElement.classList.add("sale-only");
 function xTabOk(t) {
+  if (xSaleOnly) return t === "sotuv";
   if (isOwner()) return !0;
   return t === "bosh" || t === "sozlama" || t === "marketing" || t === "tahlil"
     ? !1
@@ -10049,7 +10060,7 @@ async function checkDevice() {
         );
   }
 }
-state.tab = store.get("eco.tab", "sotuv");
+state.tab = xSaleOnly ? "sotuv" : store.get("eco.tab", "sotuv");
 document
   .querySelectorAll("#tabs button")
   .forEach((n) => n.setAttribute("aria-selected", String(n.dataset.tab === state.tab)));

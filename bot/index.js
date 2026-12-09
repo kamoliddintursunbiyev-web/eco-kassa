@@ -14,6 +14,8 @@ const TOKEN = ((process.env.BOT_TOKEN || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) 
 const SA = (process.env.FIREBASE_SA || '').trim();
 const SHOP_URL = process.env.SHOP_URL || 'https://kamoliddintursunbiyev-web.github.io/eco-kassa/shop.html';
 const KASSA_URL = process.env.KASSA_URL || 'https://kamoliddintursunbiyev-web.github.io/eco-kassa/';
+// Telegram ichidagi kassa — faqat Sotuv bo'limi (kassa ?mode=sotuv ni ko'rib, qolgan bo'limlarni yashiradi).
+const KASSA_SALE_URL = new URL('?mode=sotuv', KASSA_URL).href;
 if (!TOKEN || !SA) { console.error('BOT_TOKEN va FIREBASE_SA o\'rnatilmagan'); process.exit(1); }
 
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(SA)) });
@@ -46,7 +48,7 @@ const B = {
 const OLD_REPORT = '📊 Bugungi hisobot';
 const NP_RESERVED = new Set([...Object.values(B), OLD_REPORT, "🛍 Do'kon"]);
 const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.buys }, { text: B.cb }], [{ text: B.debt }, { text: B.promo }], [{ text: B.contact }]], resize_keyboard: true, is_persistent: true };
-const adminKb = { keyboard: [[{ text: B.kassa, web_app: { url: KASSA_URL } }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
+const adminKb = { keyboard: [[{ text: B.kassa, web_app: { url: KASSA_SALE_URL } }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
 const bdayKb = { remove_keyboard: true };
 const phoneKb = { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
@@ -899,7 +901,7 @@ async function setPersonalMenu(id, label, url) {
 }
 
 async function setAdminMenu(id) {
-  await setPersonalMenu(id, B.kassa, KASSA_URL);
+  await setPersonalMenu(id, B.kassa, KASSA_SALE_URL);
 }
 
 async function setupMenus() {
