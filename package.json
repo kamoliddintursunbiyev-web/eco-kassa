@@ -5,11 +5,13 @@
   "description": "Eco Aroma Kassa — POS (kompyuter), web va telefon uchun bitta PWA",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node tools/check.mjs"
+    "check": "node tools/check.mjs",
+    "test": "node --test \"tools/test/*.test.mjs\""
   },
   "devDependencies": {
     "@babel/parser": "^7.26.0",
     "@babel/traverse": "^7.26.0",
-    "esbuild": "^0.24.0"
+    "esbuild": "^0.24.0",
+    "firebase": "10.14.1"
   }
 }

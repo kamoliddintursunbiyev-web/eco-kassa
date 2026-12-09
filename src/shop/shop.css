@@ -1,0 +1,114 @@
+@font-face{font-family:"Golos Text";font-style:normal;font-display:swap;font-weight:400 900;src:url(fonts/golos-text-cyrillic-wght-normal.woff2) format("woff2-variations");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";font-style:normal;font-display:swap;font-weight:400 900;src:url(fonts/golos-text-latin-ext-wght-normal.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Golos Text";font-style:normal;font-display:swap;font-weight:400 900;src:url(fonts/golos-text-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Eco Aroma do'kon — shalfey dizayni. Yorug' rejimda o'z ranglari, Telegram qorong'i bo'lsa — qorong'i variant. */
+:root{--bg:#eef2ec;--fg:#22302a;--muted:#56665d;--card:#fcfdfb;--soft:#dcebe0;--acc:#3d7a5c;--accfg:#fff;--line:#d5ded3;--warn:#b0453b}
+@media (prefers-color-scheme:dark){html:not([data-scheme=light]){--bg:#111814;--fg:#e2ebe4;--muted:#9fb1a6;--card:#18211c;--soft:#213a2d;--acc:#86c6a1;--accfg:#0f1a14;--line:#2c3a33;--warn:#ec9a90}}
+html[data-scheme=dark]{--bg:#111814;--fg:#e2ebe4;--muted:#9fb1a6;--card:#18211c;--soft:#213a2d;--acc:#86c6a1;--accfg:#0f1a14;--line:#2c3a33;--warn:#ec9a90}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 16px 104px;-webkit-font-smoothing:antialiased;max-width:720px;margin-inline:auto}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+header{padding:18px 0 10px}
+.hero{display:flex;align-items:center;gap:14px;padding:22px 0 14px}
+.hero img{width:58px;height:58px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+header h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.back{border:0;background:none;color:var(--acc);padding:0 0 10px;font-weight:600;font-size:16px}
+.search{width:100%;padding:13px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);margin:6px 0 12px;font-size:16px}
+.search:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 4px var(--soft)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 16px;white-space:nowrap;font-weight:550;font-size:15px}
+.chips .on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.list{display:grid;gap:10px}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px 14px;border:1px solid var(--line)}
+.item.off{opacity:.55}
+.nm{flex:1;font-weight:600;line-height:1.3}
+.nm small{display:block;font-weight:600;color:var(--acc);margin-top:4px;font-size:15px;font-variant-numeric:tabular-nums}
+.item.off .nm small{color:var(--muted);font-weight:500}
+.pic{width:60px;height:60px;border-radius:12px;object-fit:cover;flex:none;background:var(--soft);cursor:zoom-in}
+.pic.none{display:flex;align-items:center;justify-content:center;font-weight:650;font-size:22px;color:var(--acc);cursor:default}
+/* Katalog: ikki ustunli kartalar, rasm katta */
+.list.cat{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+.list.cat .item{flex-direction:column;align-items:stretch;padding:8px 8px 10px;gap:8px}
+.list.cat .pic{width:100%;height:auto;aspect-ratio:1/1;border-radius:12px}
+.list.cat .pic.none{aspect-ratio:4/3;font-size:28px}
+.list.cat .nm{padding:0 4px;font-size:15px}
+.list.cat .add,.list.cat .qty{margin:0 2px}
+.list.cat .add{width:100%;padding:10px}
+.list.cat .qty{justify-content:space-between}
+.zoom{position:fixed;inset:0;background:rgba(10,16,12,.86);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;padding:24px}
+.zoom img{max-width:100%;max-height:70vh;border-radius:18px;background:#fff}
+.add{border:0;background:var(--acc);color:var(--accfg);border-radius:12px;padding:9px 16px;font-weight:600;min-height:42px}
+.qty{display:flex;align-items:center;gap:10px}
+.qty b{min-width:22px;text-align:center;font-size:17px}
+.qty button{width:40px;height:40px;border-radius:12px;border:0;background:var(--soft);color:var(--acc);font-size:20px;font-weight:700}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+.bar .go{max-width:688px;display:block;margin:0 auto}
+.go{width:100%;border:0;border-radius:14px;padding:15px;background:var(--acc);color:var(--accfg);font-weight:650;font-size:17px;min-height:54px}
+.go:disabled{opacity:.5}
+.sum{margin:16px 0;font-size:18px;display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;background:var(--soft);border-radius:14px}
+.sum b{font-size:24px;color:var(--acc);font-variant-numeric:tabular-nums}
+.form{display:grid;gap:14px}
+.form label{display:grid;gap:6px;font-size:14px;color:var(--muted);font-weight:500}
+.form input:not([type=radio]){padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:16px;min-height:48px}
+.form input:not([type=radio]):focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px var(--soft)}
+.seg{display:grid;gap:8px}
+.seg label{display:flex;gap:10px;align-items:center;color:var(--fg);font-size:16px;background:var(--card);padding:13px 14px;border-radius:12px;border:1px solid var(--line)}
+.seg label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--soft) 60%,var(--card))}
+.seg input{accent-color:var(--acc);width:18px;height:18px}
+[hidden]{display:none!important}
+.err{color:var(--warn);min-height:20px;font-weight:600}
+.empty{padding:48px 0;text-align:center;color:var(--muted)}
+.done{text-align:center;padding:72px 0 24px}
+.done h1{font-size:24px;margin:0 0 6px}.done p{color:var(--muted);margin:0 0 28px}
+.ok{width:84px;height:84px;margin:0 auto 18px;border-radius:50%;background:var(--soft);color:var(--acc);font-size:44px;line-height:84px;font-weight:700}
+@media (prefers-reduced-motion:no-preference){.ok{animation:pop .45s cubic-bezier(.2,1.4,.4,1)}@keyframes pop{from{transform:scale(.6);opacity:0}}}
+/* ---- 2026-12: Mini App 2.0 qo'shimchalari ---- */
+body.locked{overflow:hidden}
+.sticky{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -16px;padding:6px 16px 2px}
+.search{margin:0 0 10px;-webkit-appearance:none;appearance:none}
+.chips{padding-bottom:10px}
+.open{all:unset;display:flex;flex-direction:column;gap:8px;cursor:pointer;border-radius:12px}
+.open:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent)}
+.list.cat .open .pic{cursor:pointer}
+.list.cat .item{transition:transform .12s}
+.list.cat .item:active{transform:scale(.98)}
+.item.row .pic.sm{width:52px;height:52px;border-radius:10px;cursor:default}
+.item.row .qty button{width:36px;height:36px}
+.qty button:disabled{opacity:.4}
+.qty.big{justify-content:center;gap:22px;margin-top:6px}
+.qty.big button{width:52px;height:52px;font-size:24px}
+.qty.big b{font-size:22px}
+.top{display:flex;align-items:center;gap:12px;padding:18px 0 12px}
+.top h1{flex:1}
+.top .back{padding:0}
+.link{border:0;background:none;color:var(--warn);font-weight:600;padding:6px 0}
+.note{background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.phone{display:flex;gap:8px}
+.phone input{flex:1;min-width:0}
+.chip{border:1px solid var(--acc);background:var(--soft);color:var(--acc);border-radius:12px;padding:0 12px;font-weight:600;white-space:nowrap;min-height:48px}
+.form select{padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:16px;min-height:48px}
+.go.ghost{background:transparent;color:var(--acc);border:1px solid var(--line);margin-top:10px}
+.done .go{max-width:420px;margin-inline:auto;display:block}
+.muted{color:var(--muted);margin:0}
+/* Yuklanish skeleti */
+.item.sk{min-height:236px;gap:10px}
+.item.sk i{display:block;border-radius:10px;background:linear-gradient(90deg,var(--soft),color-mix(in srgb,var(--soft) 45%,var(--card)),var(--soft));background-size:200% 100%;animation:sh 1.2s linear infinite}
+.item.sk i:first-child{aspect-ratio:1/1}.item.sk i:nth-child(2){height:14px;width:80%}.item.sk i:nth-child(3){height:14px;width:45%}
+@keyframes sh{to{background-position:-200% 0}}
+/* Tovar kartasi (pastdan chiqadigan oyna) */
+#sheet{position:fixed;inset:0;z-index:40}
+.sheet-bg{position:absolute;inset:0;background:rgba(10,16,12,.55)}
+.sheet-card{position:absolute;left:0;right:0;bottom:0;max-width:720px;margin:0 auto;background:var(--card);border-radius:24px 24px 0 0;padding:16px 18px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;display:grid;gap:8px}
+.sheet-card h2{margin:6px 0 0;font-size:21px;line-height:1.25}
+.sheet-card .price{margin:2px 0 8px;font-size:22px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+.sheet-card .x{position:absolute;top:10px;right:12px;width:38px;height:38px;border-radius:50%;border:0;background:color-mix(in srgb,var(--bg) 80%,transparent);font-size:24px;line-height:1;z-index:1}
+.hero-pic{width:100%;height:auto;max-height:56vh;cursor:default;aspect-ratio:1/1;object-fit:contain;border-radius:16px;background:#fff}
+.hero-pic.none{display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:700;color:var(--acc);background:var(--soft);aspect-ratio:16/9}
+@media (prefers-reduced-motion:no-preference){.sheet-card{animation:up .22s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+/* Xabar */
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.nm em{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--muted)}

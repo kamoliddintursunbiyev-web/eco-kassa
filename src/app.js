@@ -1475,9 +1475,10 @@ function pageOrders() {
     e
       .map(
         (i) => `<div class="ord ${i.status === "new" ? "new" : ""}">
-     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(i.name || "")}</b><a class="num" href="tel:${esc(i.phone || "")}">${esc(i.phone || "")}</a>${i.tgUser ? `<a href="https://t.me/${esc(i.tgUser)}" target="_blank" rel="noopener">@${esc(i.tgUser)}</a>` : ""}
+     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${i.no ? `<b class="num">#${esc(i.no)}</b>` : ""}<b>${esc(i.name || "")}</b><a class="num" href="tel:${esc(i.phone || "")}">${esc(i.phone || "")}</a>${i.tgUser ? `<a href="https://t.me/${esc(i.tgUser)}" target="_blank" rel="noopener">@${esc(i.tgUser)}</a>` : ""}
        <span class="spacer"></span><span class="muted num">${fmtDateTime(i.ts)}</span><span class="pill ${(t[i.status] || ["", ""])[1]}">${(t[i.status] || [i.status])[0]}</span>${i.verified === !1 ? '<span class="pill out" title="Telegram imzosi tekshirilmadi — soxta bo\'lishi mumkin">⚠️ Tasdiqlanmagan</span>' : i.verified ? '<span class="pill ok" title="Telegram orqali tasdiqlangan">✓ Telegram</span>' : ""}</div>
      <div>${(i.items || []).map((r) => `${esc(r.name)} <span class="muted num">\xD7 ${money(r.qty)}</span>`).join(" \xB7 ")}</div>
+     ${i.check && ((i.check.changed || []).length || (i.check.missing || []).length) ? `<div class="pill out" style="white-space:normal">⚠️ ${(i.check.changed || []).length ? `Narx o'zgargan: ${i.check.changed.map((c) => `${esc(c.name)} ${money(c.was)} → ${money(c.now)}`).join("; ")}. ` : ""}${(i.check.missing || []).length ? `Sotuvda yo'q: ${i.check.missing.map(esc).join(", ")}` : ""}</div>` : ""}
      <div class="muted">${i.delivery === "delivery" ? `Yetkazib berish: ${esc(i.address || "")}` : "Do'kondan olib ketadi"}${i.comment ? ` \xB7 \xAB${esc(i.comment)}\xBB` : ""}</div>
      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="num">${money(i.total)} so'm</b><span class="spacer"></span>
        ${i.status === "new" ? `<button class="btn sm" data-ordacc="${esc(i.id)}">Qabul qildim</button>` : ""}

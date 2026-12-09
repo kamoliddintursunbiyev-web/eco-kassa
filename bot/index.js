@@ -9,6 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { initNewProd, npStart, npMessage, npCallback, NP_BTN } from './newprod.js';
 import { initExpense, exStart, exMessage, exCallback, exCancel, EX_BTN } from './expense.js';
+import { initOrders, ORD_BTN } from './orders.js';
 
 const TOKEN = ((process.env.BOT_TOKEN || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
 const SA = (process.env.FIREBASE_SA || '').trim();
@@ -43,11 +44,11 @@ const sleep = ms => new Promise(x => setTimeout(x, ms));
 const B = {
   buys: '🧾 Xaridlarim', cb: '💰 Keshbekim', debt: '📒 Qarzim', contact: "☎️ Bog'lanish", promo: '🎁 Aksiyalar',
   newp: NP_BTN, exp: EX_BTN, report: '📊 Bugun', week: '📅 Hafta', voice: '🔊 Ovozli hisobot', stock: '📦 Ombor', debtors: '👥 Qarzdorlar',
-  kassa: '💳 Kassa',
+  kassa: '💳 Kassa', orders: ORD_BTN,
 };
 const OLD_REPORT = '📊 Bugungi hisobot';
 const NP_RESERVED = new Set([...Object.values(B), OLD_REPORT, "🛍 Do'kon"]);
-const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.buys }, { text: B.cb }], [{ text: B.debt }, { text: B.promo }], [{ text: B.contact }]], resize_keyboard: true, is_persistent: true };
+const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.orders }, { text: B.buys }], [{ text: B.cb }, { text: B.debt }], [{ text: B.promo }, { text: B.contact }]], resize_keyboard: true, is_persistent: true };
 const adminKb = { keyboard: [[{ text: B.kassa }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
 const bdayKb = { remove_keyboard: true };
 const phoneKb = { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
@@ -324,6 +325,7 @@ async function onMessage(m) {
     const st = await settings();
     return send(chat, `☎️ <b>${esc(st.shopName || 'Eco Aroma')}</b>${st.phone ? `\n📱 ${esc(st.phone)}` : ''}\n\nBuyurtma berish uchun «🛍 Do'kon» tugmasini bosing.`, kb);
   }
+  if (text === B.orders || text === '/buyurtmalar') return ORD.myOrders(chat, from.id, kb);
 
   const cl = await clientOf(u);
   if (!cl) {
@@ -390,23 +392,8 @@ db.collection('sales').where('ts', '>=', SINCE_SALES).onSnapshot(async snap => {
   }
 }, e => console.error('sales listener', e.message));
 
-const unverified = [];
-let spamWarned = 0;
-db.collection('orders').where('ts', '>=', SINCE_ORDERS).onSnapshot(async snap => {
-  for (const ch of snap.docChanges()) {
-    if (ch.type !== 'added') continue; const o = ch.doc.data(); if (o.status !== 'new' || o.adminNotified) continue;
-    const ok = verifyInitData(o.initData, o.tgId);
-    await ch.doc.ref.update({ adminNotified: true, verified: ok, initData: admin.firestore.FieldValue.delete() });
-    if (!ok) {
-      const now = Date.now(); unverified.push(now); while (unverified.length && now - unverified[0] > 600e3) unverified.shift();
-      if (unverified.length > 3) {
-        if (now - spamWarned > 3600e3) { spamWarned = now; await notifyAdmins('⚠️ <b>Diqqat:</b> 10 daqiqada ko\'p tasdiqlanmagan buyurtma keldi — spam bo\'lishi mumkin. Ular kassadagi «Buyurtmalar» bo\'limida «Tasdiqlanmagan» belgisi bilan turadi.'); }
-        continue;
-      }
-    }
-    await notifyAdmins(`📨 <b>Yangi Telegram buyurtma!</b>${ok ? ' ✅' : '\n⚠️ <i>Telegram orqali tasdiqlanmagan — ehtiyot bo\'ling</i>'}\n${LINE}\n👤 ${esc(o.name)} · ${esc(o.phone)}${o.tgUser ? ` · @${esc(o.tgUser)}` : ''}\n${(o.items || []).map(i => `   • ${esc(i.name)} × ${i.qty}`).join('\n')}\n💵 <b>${money(o.total)} so'm</b>\n${o.delivery === 'delivery' ? `🚚 Yetkazish: ${esc(o.address)}` : "🏪 Do'kondan olib ketadi"}${o.comment ? `\n💬 ${esc(o.comment)}` : ''}`);
-  }
-}, e => console.error('orders listener', e.message));
+// Telegram do'kon buyurtmalari (raqam, narx tekshiruvi, holat xabarlari, rahbar tugmalari) — orders.js
+const ORD = initOrders({ db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, SINCE: SINCE_ORDERS });
 
 setInterval(async () => {
   try {
@@ -900,9 +887,10 @@ setInterval(async () => {
   } catch (e) { console.error('month report', e.message); }
 }, 60e3);
 
-// Inline tugmalar (hozircha faqat «Yangi tovar» oqimi). Faqat ulangan rahbarlar uchun.
+// Inline tugmalar: «Yangi tovar», «Rasxod» va buyurtmani qabul/bekor qilish. Faqat ulangan rahbarlar uchun.
 async function onCallback(q) {
   const d = String(q.data || '');
+  if (d.startsWith('ord:')) return ORD.onCallback(q);
   if (!/^(np|ex):/.test(d)) return tg('answerCallbackQuery', { callback_query_id: q.id });
   if (!(await isAdmin(q.from.id))) return tg('answerCallbackQuery', { callback_query_id: q.id, text: "Bu faqat rahbar uchun", show_alert: true });
   return d.startsWith('ex:') ? exCallback(q) : npCallback(q);

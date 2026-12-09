@@ -12,7 +12,8 @@ Ma'lumotlar Firebase (Firestore) da, internetsiz ham ishlaydi va internet qaytga
 | `src/shell.html` | Sahifa skeleti (yon menyu, sarlavha) |
 | `src/vendor/` | Firebase SDK (siqilgan, qo'l tegizilmaydi) |
 | `index.html` | **Yig'ilgan natija** — GitHub Pages shuni ko'rsatadi. Qo'lda tahrirlanmaydi |
-| `shop.html` | Telegram do'kon (mini-app) |
+| `src/shop/` | **Telegram do'kon (Mini App) kodi** — `shop.js` (ekranlar), `logic.js` (savat, qidiruv, buyurtma), `shop.css`, `shell.html` |
+| `shop.html` | Yig'ilgan do'kon — qo'lda tahrirlanmaydi (`npm run build`) |
 | `bot/` | Telegram bot serveri (Railway) — buyurtmalar, kunlik hisobot, tungi zaxira |
 | `firestore.rules` | Baza xavfsizlik qoidalari |
 | `sw.js`, `manifest.json` | Oflayn rejim va telefonga o'rnatish |
@@ -24,10 +25,11 @@ npm install          # bir marta
 # src/app.js yoki src/styles.css ni tahrirlang
 npm run build        # index.html qayta yig'iladi
 npm run check        # e'lon qilinmagan nom / sintaksis tekshiruvi
+npm test             # do'kon mantig'i va bot buyurtma oqimi testlari
 python3 tools/smoke/run.py   # har bir bo'lim kompyuter va telefon o'lchamida ochilishini sinaydi
 ```
 
-Keyin `index.html` bilan birga commit qiling. Telefonlar yangi versiyani olishi uchun `sw.js` dagi
+Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi versiyani olishi uchun `sw.js` dagi
 `eco-kassa-vNN` raqamini oshiring.
 
 ## Zaxira
@@ -51,3 +53,21 @@ Keyin `index.html` bilan birga commit qiling. Telefonlar yangi versiyani olishi 
   kassadagi AI kaliti (Google Gemini, «Tahlil» bo'limida) avtomatik ishlatiladi; yoki Railway'da
   `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` (Madina ovozi), ixtiyoriy `TTS_VOICE`, `TTS_MODEL`, `GEMINI_API_KEY`.
 - **Qarz eslatmasi** (Sozlamalar → «Qarz eslatmasi», odatda o'chiq): botdagi qarzdor mijozlarga har N kunda eslatma.
+
+## Telegram do'kon (Mini App)
+
+- Katalog kassadagi tovarlardan avtomatik (`catalog`): rasm, narx, mavjudlik. «Telegram'da ko'rsatmaslik» belgisi bo'lgan tovar chiqmaydi.
+- Qidiruv lotin/kirill va apostrofni farqlamaydi («шампунь» = «shampun», «o‘simlik» = «osimlik»), toifa bo'yicha ham topadi.
+- Tovarni bosganda katta rasm va soni bilan karta ochiladi. Savat Telegram'ning pastki asosiy tugmasida (MainButton), «Orqaga» — Telegram tugmasi.
+- Buyurtma: ism, telefon («📱 Raqamim» — Telegram'dagi raqamni bir bosishda oladi), olib ketish yoki yetkazish, «Qachon kerak?», izoh.
+- `shop.html#re=pid:2,pid2:1` — savatni to'ldiradi (botdagi «🔁 Qayta buyurtma» tugmasi shuni ochadi).
+- Buyurtma hujjati `firestore.rules` dagi kalitlarga mos bo'lishi shart — test buni tekshiradi.
+
+## Buyurtma oqimi (bot, `bot/orders.js`)
+
+1. Mijoz buyurtma beradi → bot unga **raqam** beradi (#1, #2, …), narxlarni katalogdagi joriy narx bilan solishtiradi
+   (o'zgargan yoki sotuvda yo'q tovar bo'lsa rahbarga ⚠️ bilan yozadi) va rahbarlarga
+   **«✅ Qabul qilish» / «❌ Bekor qilish»** tugmalari bilan xabar yuboradi.
+2. Mijozga (faqat Telegram imzosi tasdiqlangan bo'lsa): «yuborildi» → «qabul qilindi» → «topshirildi» yoki «bekor qilindi».
+   Holat kassadan ham, Telegram'dagi tugmadan ham o'zgartirilishi mumkin — barcha rahbarlardagi xabar yangilanadi.
+3. Mijozda **«📦 Buyurtmalarim»** tugmasi: oxirgi buyurtmalar holati va «🔁 Qayta buyurtma».

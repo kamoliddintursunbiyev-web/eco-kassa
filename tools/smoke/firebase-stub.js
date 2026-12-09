@@ -6,7 +6,7 @@ var __now=Date.now(), __D={
  suppliers:{sp1:{name:"Saber",debt:500000}},
  sales:{s1:{no:"A-1001",ts:__now-3600e3,total:205000,cash:205000,items:[{pid:"p1",name:"Tungi krem",qty:1,price:85000,cost:50000},{pid:"p2",name:"Keratin shampun",qty:1,price:120000,cost:70000}],seller:"Rahbar"},s2:{no:"A-1002",ts:__now-86400e3*2,total:60000,card:60000,items:[{pid:"p3",name:"Piling",qty:1,price:60000,cost:30000}],seller:"Sotuvchi",clientId:"c1"}},
  payments:{},purchases:{},returns:{},expenses:{e1:{ts:__now-7200e3,amount:300000,cat:"Ijara"}},shifts:{},catalog:{},inventory:{},certs:{},broadcasts:{},
- orders:{o1:{ts:__now-600e3,status:"new",name:"Mijoz",total:85000,items:[{pid:"p1",name:"Tungi krem",qty:1,price:85000}]}},
+ orders:{o1:{ts:__now-600e3,status:"new",no:12,verified:true,check:{total:90000,changed:[{name:"Tungi krem",was:85000,now:90000}],missing:[]},name:"Mijoz",total:85000,items:[{pid:"p1",name:"Tungi krem",qty:1,price:85000}]}},
  sessions:{u1:{role:"owner",staffId:"o1",exp:__now+864e5,perms:{}}},devices:{u1:{ts:__now}},private:{}};
 var __P=(path)=>path.split("/"), __get=(path)=>{let p=__P(path),o=__D;for(let k of p){o=o&&o[k]}return o};
 function __docSnap(path){let v=__get(path);let id=__P(path).pop();return{id,exists:()=>v!=null,data:()=>v==null?void 0:JSON.parse(JSON.stringify(v)),get:(k)=>v&&v[k],metadata:{fromCache:false,hasPendingWrites:false}}}
