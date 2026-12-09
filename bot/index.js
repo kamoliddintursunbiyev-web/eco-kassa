@@ -7,6 +7,7 @@ import admin from 'firebase-admin';
 import { createHash, createHmac, pbkdf2Sync, timingSafeEqual } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { Mp3Encoder } from '@breezystack/lamejs';
+import { initNewProd, npStart, npMessage, npCallback, NP_BTN } from './newprod.js';
 
 const TOKEN = ((process.env.BOT_TOKEN || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
 const SA = (process.env.FIREBASE_SA || '').trim();
@@ -38,11 +39,12 @@ const sleep = ms => new Promise(x => setTimeout(x, ms));
 
 const B = {
   buys: '🧾 Xaridlarim', cb: '💰 Keshbekim', debt: '📒 Qarzim', contact: "☎️ Bog'lanish", promo: '🎁 Aksiyalar',
-  report: '📊 Bugun', week: '📅 Hafta', voice: '🔊 Ovozli hisobot', stock: '📦 Ombor', debtors: '👥 Qarzdorlar',
+  newp: NP_BTN, report: '📊 Bugun', week: '📅 Hafta', voice: '🔊 Ovozli hisobot', stock: '📦 Ombor', debtors: '👥 Qarzdorlar',
 };
 const OLD_REPORT = '📊 Bugungi hisobot';
+const NP_RESERVED = new Set([...Object.values(B), OLD_REPORT, "🛍 Do'kon"]);
 const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.buys }, { text: B.cb }], [{ text: B.debt }, { text: B.promo }], [{ text: B.contact }]], resize_keyboard: true, is_persistent: true };
-const adminKb = { keyboard: [[{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
+const adminKb = { keyboard: [[{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.voice }, { text: B.newp }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
 const bdayKb = { remove_keyboard: true };
 const phoneKb = { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
@@ -63,6 +65,7 @@ async function settings() { const s = await db.doc('meta/settings').get(); retur
 async function userState(id) { const s = await db.doc(`tgUsers/${id}`).get(); return s.exists ? s.data() : null; }
 async function clientOf(u) { if (!u || !u.clientId) return null; const c = await db.doc(`clients/${u.clientId}`).get(); return c.exists ? { id: c.id, ...c.data() } : null; }
 async function send(chat, text, kb) { return tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup: kb, link_preview_options: { is_disabled: true } }); }
+initNewProd({ db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL });
 
 // ---------- Rahbar (do'kon egasi) ----------
 const sha = t => createHash('sha256').update('eco-aroma:' + t).digest('hex');
@@ -207,7 +210,7 @@ async function onMessage(m) {
 
   // ----- Rahbar bo'lib ulanish -----
   if (text === '/rahbar') {
-    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
+    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
     await db.doc(`tgUsers/${from.id}`).set({ adminStep: 'login' }, { merge: true });
     return send(chat, "🔐 Kassadagi <b>rahbar loginini</b> yozing:");
   }
@@ -236,6 +239,8 @@ async function onMessage(m) {
   // ----- Rahbar paneli -----
   const amAdmin = await isAdmin(from.id);
   if (amAdmin) {
+    if (text === '/yangi' || text === B.newp) return npStart(chat, from);
+    if (await npMessage(m, NP_RESERVED)) return;
     if (text === B.report || text === OLD_REPORT || text === '/hisobot') return send(chat, await dailyReport('Bugungi hisobot (hozirgacha)'), adminKb);
     if (text === B.week || text === '/hafta') return send(chat, await weekReport(), adminKb);
     if (text === B.stock || text === '/ombor') return send(chat, await stockReport(), adminKb);
@@ -867,11 +872,19 @@ setInterval(async () => {
   } catch (e) { console.error('month report', e.message); }
 }, 60e3);
 
+// Inline tugmalar (hozircha faqat «Yangi tovar» oqimi). Faqat ulangan rahbarlar uchun.
+async function onCallback(q) {
+  if (!String(q.data || '').startsWith('np:')) return tg('answerCallbackQuery', { callback_query_id: q.id });
+  if (!(await isAdmin(q.from.id))) return tg('answerCallbackQuery', { callback_query_id: q.id, text: "Bu faqat rahbar uchun", show_alert: true });
+  return npCallback(q);
+}
+
 async function setupMenus() {
   await tg('setMyCommands', { commands: [{ command: 'start', description: 'Bosh menyu' }, { command: 'aksiya', description: 'Hozirgi aksiyalar' }] });
   await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: "🛍 Do'kon", web_app: { url: SHOP_URL } } });
   for (const id of await admins()) {
     await tg('setMyCommands', { scope: { type: 'chat', chat_id: id }, commands: [
+      { command: 'yangi', description: "Yangi tovar qo'shish" }, { command: 'bekor', description: 'Yangi tovarni bekor qilish' },
       { command: 'hisobot', description: 'Bugungi hisobot' }, { command: 'ovoz', description: 'Ovozli hisobot' }, { command: 'hafta', description: 'Haftalik hisobot' },
       { command: 'ombor', description: 'Ombor holati' }, { command: 'qarzdorlar', description: 'Qarzlar' },
       { command: 'zaxira', description: "To'liq zaxira fayli" }, { command: 'rahbarlar', description: 'Ulangan rahbarlar' },
@@ -888,9 +901,9 @@ async function main() {
   setupMenus().catch(e => console.error('menus', e.message));
   let offset = 0;
   for (;;) {
-    const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] }).catch(() => null);
+    const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }).catch(() => null);
     if (!r || !r.ok) { if (r && r.error_code === 409) console.error('409: botni boshqa dastur ham o\'qiyapti'); await sleep(5000); continue; }
-    for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => console.error('msg', e)); }
+    for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => console.error('msg', e)); else if (up.callback_query) onCallback(up.callback_query).catch(e => console.error('cb', e)); }
   }
 }
 main();

@@ -38,6 +38,11 @@ Keyin `index.html` bilan birga commit qiling. Telefonlar yangi versiyani olishi 
 
 ## Telegram bot (rahbar uchun)
 
+- **Yangi tovar qo'shish** (`/yangi`, «➕ Yangi tovar» tugmasi yoki shunchaki tovar rasmini tashlash, faqat rahbar):
+  bot fonni kesadi (kassadagi `ai/u2netp.onnx` modeli, sayt orqali yuklanadi), nomi va toifasini rasmdan
+  kassadagi Gemini kaliti bilan taklif qiladi, keyin shtrix-kod (rasm yoki raqam; kodsiz tovarga `200…` kod beradi),
+  toifa, kelish/sotish narxi, soni va muddatni so'raydi. Tasdiqlangach tovar `products` ga, qoldiq «Qoldiq tarixi»ga
+  «Yangi tovar (Telegram bot)» deb yoziladi. Chala qoralama `botDrafts/{tgId}` da turadi, `/bekor` — bekor qilish.
 - **Ogohlantirishlar** (Sozlamalar → «Telegram ogohlantirishlar»): katta chegirma, tannarxdan arzon sotuv, qaytarish,
   xarajat/to'lov tuzatilishi, kassada pul kam chiqishi. Rahbarning o'z harakatlari uchun xabar kelmaydi.
 - **Ovozli kunlik hisobot** (21:30, yoki `/ovoz`, «🔊 Ovozli hisobot» tugmasi). Ovoz uchun kalit:
