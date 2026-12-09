@@ -48,7 +48,7 @@ const B = {
 const OLD_REPORT = '📊 Bugungi hisobot';
 const NP_RESERVED = new Set([...Object.values(B), OLD_REPORT, "🛍 Do'kon"]);
 const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.buys }, { text: B.cb }], [{ text: B.debt }, { text: B.promo }], [{ text: B.contact }]], resize_keyboard: true, is_persistent: true };
-const adminKb = { keyboard: [[{ text: B.kassa, web_app: { url: KASSA_SALE_URL } }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
+const adminKb = { keyboard: [[{ text: B.kassa }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
 const bdayKb = { remove_keyboard: true };
 const phoneKb = { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
@@ -244,6 +244,8 @@ async function onMessage(m) {
   // ----- Rahbar paneli -----
   const amAdmin = await isAdmin(from.id);
   if (amAdmin) {
+    // Pastdagi klaviatura tugmasi Telegram imzosini bermaydi, shuning uchun kassa inline tugma bilan ochiladi.
+    if (text === B.kassa || text === '/kassa') return send(chat, '💳 Kassani ochish uchun pastdagi tugmani bosing.\n<i>Yoki chapdagi «💳 Kassa» menyu tugmasi.</i>', { inline_keyboard: [[{ text: '💳 Kassani ochish', web_app: { url: KASSA_SALE_URL } }]] });
     if (text === '/yangi' || text === B.newp) { await exCancel(from.id); return npStart(chat, from); }
     if (text === '/rasxod' || text === B.exp) { await db.doc(`botDrafts/${from.id}`).delete(); return exStart(chat, from); }
     if (await exMessage(m, NP_RESERVED)) return;
