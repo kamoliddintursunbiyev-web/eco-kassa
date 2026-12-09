@@ -64,7 +64,10 @@ async function newEan() {
 async function staffName(id) {
   const d = await C.db.doc('meta/botAdmins').get();
   const x = d.exists ? ((d.data().info || {})[id] || {}) : {};
-  return x.staff || x.name || 'Rahbar';
+  if (x.staff || x.name) return x.staff || x.name;
+  const st = await C.db.doc('meta/settings').get();
+  const owner = ((st.exists && st.data().staff) || []).find(y => y.role === 'owner' && !y.off);
+  return (owner && owner.name) || 'Rahbar';
 }
 
 // ---------- AI: rasmdan nom va toifani o'qish (kassadagi Gemini kaliti) ----------

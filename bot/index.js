@@ -262,9 +262,11 @@ async function onMessage(m) {
     const meCl = u && (u.step === 'done' || u.step === 'bday') ? await clientOf(u) : null;
     if (meCl && !meCl.bday && !amAdmin) { await db.doc(`tgUsers/${from.id}`).set({ step: 'bday' }, { merge: true }); return askBday(chat); }
     if (u && u.step === 'done' && meCl) return send(chat, `Xush kelibsiz, <b>${esc(u.name)}</b>! 🌿\nQuyidagi tugmalardan foydalaning 👇`, amAdmin ? adminKb : mainKb);
-    if (amAdmin && !meCl) return send(chat, '👑 Rahbar paneli tayyor. Pastdagi tugmalardan foydalaning 👇', adminKb);
+    if (amAdmin) return send(chat, '👑 Rahbar paneli tayyor. Pastdagi tugmalardan foydalaning 👇\n\n➕ Yangi tovar — tovar rasmini tashlang yoki /yangi', adminKb);
     return askName(chat, from);
   }
+  // Rahbardan mijoz sifatida ro'yxatdan o'tish (ism, telefon, tug'ilgan kun) talab qilinmaydi.
+  if (amAdmin && u.step !== 'done') return send(chat, 'Pastdagi tugmalardan foydalaning 👇', adminKb);
 
   if (u.step === 'name') {
     if (!text || text.startsWith('/') || text.length > 60) return send(chat, 'Iltimos, ismingizni yozing:');
