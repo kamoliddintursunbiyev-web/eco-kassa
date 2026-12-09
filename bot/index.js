@@ -41,11 +41,12 @@ const sleep = ms => new Promise(x => setTimeout(x, ms));
 const B = {
   buys: '🧾 Xaridlarim', cb: '💰 Keshbekim', debt: '📒 Qarzim', contact: "☎️ Bog'lanish", promo: '🎁 Aksiyalar',
   newp: NP_BTN, exp: EX_BTN, report: '📊 Bugun', week: '📅 Hafta', voice: '🔊 Ovozli hisobot', stock: '📦 Ombor', debtors: '👥 Qarzdorlar',
+  kassa: '💳 Kassa',
 };
 const OLD_REPORT = '📊 Bugungi hisobot';
 const NP_RESERVED = new Set([...Object.values(B), OLD_REPORT, "🛍 Do'kon"]);
 const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.buys }, { text: B.cb }], [{ text: B.debt }, { text: B.promo }], [{ text: B.contact }]], resize_keyboard: true, is_persistent: true };
-const adminKb = { keyboard: [[{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
+const adminKb = { keyboard: [[{ text: B.kassa, web_app: { url: KASSA_URL } }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
 const bdayKb = { remove_keyboard: true };
 const phoneKb = { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
@@ -212,7 +213,7 @@ async function onMessage(m) {
 
   // ----- Rahbar bo'lib ulanish -----
   if (text === '/rahbar') {
-    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
+    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n💳 Kassa — savdo qilish (pastdagi tugma yoki menyu)\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
     await db.doc(`tgUsers/${from.id}`).set({ adminStep: 'login' }, { merge: true });
     return send(chat, "🔐 Kassadagi <b>rahbar loginini</b> yozing:");
   }
@@ -886,10 +887,41 @@ async function onCallback(q) {
   return d.startsWith('ex:') ? exCallback(q) : npCallback(q);
 }
 
+async function setPersonalMenu(id, label, url) {
+  try {
+    await tg('setChatMenuButton', {
+      chat_id: id,
+      menu_button: { type: 'web_app', text: label, web_app: { url } },
+    });
+  } catch (error) {
+    console.error('setChatMenuButton', id, error.message);
+  }
+}
+
+async function setAdminMenu(id) {
+  await setPersonalMenu(id, B.kassa, KASSA_URL);
+}
+
 async function setupMenus() {
   await tg('setMyCommands', { commands: [{ command: 'start', description: 'Bosh menyu' }, { command: 'aksiya', description: 'Hozirgi aksiyalar' }] });
   await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: "🛍 Do'kon", web_app: { url: SHOP_URL } } });
-  for (const id of await admins()) {
+  const initialIds = await admins();
+  let previousIds = new Set(initialIds);
+  let menuUpdates = Promise.all(initialIds.map(setAdminMenu));
+
+  db.doc('meta/botAdmins').onSnapshot(snapshot => {
+    const currentIds = new Set(snapshot.data()?.ids || []);
+    const addedIds = [...currentIds].filter(id => !previousIds.has(id));
+    const removedIds = [...previousIds].filter(id => !currentIds.has(id));
+    previousIds = currentIds;
+
+    menuUpdates = menuUpdates.then(async () => {
+      for (const id of addedIds) await setAdminMenu(id);
+      for (const id of removedIds) await setPersonalMenu(id, "🛍 Do'kon", SHOP_URL);
+    });
+  }, error => console.error('botAdmins listener', error.message));
+
+  for (const id of initialIds) {
     await tg('setMyCommands', { scope: { type: 'chat', chat_id: id }, commands: [
       { command: 'yangi', description: "Yangi tovar qo'shish" }, { command: 'rasxod', description: 'Rasxod (xarajat) yozish' }, { command: 'bekor', description: 'Boshlanganini bekor qilish' },
       { command: 'hisobot', description: 'Bugungi hisobot' }, { command: 'ovoz', description: 'Ovozli hisobot' }, { command: 'hafta', description: 'Haftalik hisobot' },
