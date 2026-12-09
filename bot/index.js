@@ -443,6 +443,23 @@ async function handleSessReq(doc) {
     if (n1 === LOCK_N || n2 === LOCK_N) await notifyAdmins(`⚠️ <b>Xavfsizlik</b>\n«${esc(staff ? staff.name : 'noma\'lum')}» profiliga ketma-ket ${LOCK_N} marta noto'g'ri parol kiritildi. Kirish 15 daqiqaga bloklandi.`);
   } else { failsByDev.delete(uid); if (r.staffId) failsByStaff.delete(r.staffId); }
 }
+// Telegram ichidagi kassa («💳 Kassa»): kassa sessions/{uid} ga Telegram imzosini (tgInit) yozadi.
+// Imzo to'g'ri va foydalanuvchi bot rahbari bo'lsa — qurilma ulanadi va rahbar sessiyasi beriladi (login/parolsiz).
+async function handleTgKassa(doc) {
+  const r = doc.data() || {}, uid = doc.id;
+  if (!r.tgInit) return;
+  let tgId = 0;
+  try { tgId = Number(JSON.parse(new URLSearchParams(r.tgInit).get('user') || '{}').id) || 0; } catch {}
+  const deny = () => doc.ref.set({ role: 'none', perms: {}, staffId: null, ts: Date.now(), err: 'tg' });
+  if (!tgId || !verifyInitData(r.tgInit, tgId) || !(await isAdmin(tgId))) return deny();
+  const st = await settings(), d = await adminDoc(), want = ((d.info || {})[tgId] || {}).staff;
+  const owners = (st.staff || []).filter(x => x.role === 'owner' && !x.off);
+  const staff = owners.find(x => x.name === want) || owners[0];
+  if (!staff) return deny();
+  await db.doc(`devices/${uid}`).set({ tg: tgId, ts: Date.now(), ua: 'Telegram kassa' }, { merge: true });
+  await doc.ref.set({ ...sessFor(staff, st), tg: tgId });
+}
+db.collection('sessions').onSnapshot(snap => { for (const ch of snap.docChanges()) if (ch.type !== 'removed' && ch.doc.data().tgInit) handleTgKassa(ch.doc).catch(e => console.error('tg kassa', e.message)); }, e => console.error('sessions listener', e.message));
 db.collection('sessReq').onSnapshot(snap => { for (const ch of snap.docChanges()) if (ch.type !== 'removed') handleSessReq(ch.doc).catch(e => console.error('sess', e.message)); }, e => console.error('sessReq listener', e.message));
 
 // Rahbar xodim ruxsatini o'zgartirsa yoki profilni yopsa, ochiq sessiyalar darhol yangilanadi.

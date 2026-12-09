@@ -10046,7 +10046,79 @@ function startApp() {
     restoreSession() || showLogin(),
     renderConn());
 }
+// Telegram ichidagi kassa: bot rahbarni Telegram ID'si bo'yicha taniydi — login/parol so'ralmaydi.
+// Kassa sessions/{uid} ga Telegram imzosini (tgInit) yozadi, bot uni tekshirib qurilmani ulaydi va sessiya beradi.
+var xTgInit = (() => {
+  try {
+    return new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || "";
+  } catch (e) {
+    return "";
+  }
+})();
+function xTgGate(t, sub) {
+  showGate(
+    `<div class="lock"><h1>${t}</h1>${sub ? `<div class="muted">${sub}</div>` : ""}<button class="btn primary" style="margin-top:16px" onclick="location.reload()">Qayta urinish</button></div>`,
+  );
+}
+async function xTgAuth() {
+  let uid = fire.user.uid,
+    s0 = store.get("eco.sess", null),
+    quick = store.get("eco.device", null) === uid && s0 && Date.now() < s0.until;
+  quick || showGate('<div class="lock"><h1>Telegram orqali kirilmoqda\u2026</h1></div>');
+  let w0 = Date.now();
+  try {
+    await fsSetDoc(fsDoc(fire.db, "sessions", uid), {
+      role: "none",
+      perms: {},
+      staffId: null,
+      ts: w0,
+      tgInit: xTgInit,
+    });
+  } catch (e) {
+    console.error(e);
+    if (!quick) return xTgGate("Internet kerak", "Kassani Telegram ichida birinchi marta ochish uchun internet kerak.");
+  }
+  if (quick) return startApp();
+  try {
+    let sess = await new Promise((ok, no) => {
+      let un = null,
+        tm = setTimeout(() => {
+          un && un();
+          no(new Error("timeout"));
+        }, 25e3);
+      un = fsOnSnapshot(
+        fsDoc(fire.db, "sessions", uid),
+        (d) => {
+          let x = d.exists() ? d.data() : null;
+          if (!x || d.metadata.hasPendingWrites) return;
+          if (x.staffId && x.role !== "none" && num(x.exp) > Date.now()) {
+            clearTimeout(tm);
+            un && un();
+            ok(x);
+          } else if (x.err === "tg" && num(x.ts) >= w0) {
+            clearTimeout(tm);
+            un && un();
+            no(new Error("deny"));
+          }
+        },
+        (e) => console.error(e),
+      );
+    });
+    let st = await fsGetDoc(fsDoc(fire.db, "meta", "settings")),
+      staff = ((st.exists() && st.data().staff) || []).find((x) => x.id === sess.staffId);
+    if (!staff) throw new Error("staff");
+    saveSession(staff);
+    store.set("eco.device", uid);
+    startApp();
+  } catch (e) {
+    console.error(e);
+    e.message === "deny"
+      ? xTgGate("Kirish mumkin emas", "Bu Telegram akkaunt botda rahbar sifatida qo'shilmagan.")
+      : xTgGate("Bot javob bermadi", "Telegram bot ishlab turganini tekshirib, qayta urinib ko'ring.");
+  }
+}
 async function checkDevice() {
+  if (xSaleOnly && xTgInit) return xTgAuth();
   if (store.get("eco.device", null) === fire.user.uid) return startApp();
   showGate('<div class="lock"><h1>Tekshirilmoqda\u2026</h1></div>');
   try {
