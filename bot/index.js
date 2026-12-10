@@ -69,7 +69,25 @@ async function notifyPlatform(text) {
   }
 }
 
+// ---------- Firestore qoidalari: server o'zi e'lon qiladi (bot/firestore.rules — tools/rules.mjs natijasi) ----------
+async function publishRules() {
+  if (String(process.env.RULES_AUTO_DEPLOY || 'on').toLowerCase() === 'off') return;
+  try {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8');
+    const rules = admin.securityRules();
+    const current = await rules.getFirestoreRuleset().catch(() => null);
+    const same = current && current.source && current.source.some(f => f.content === source);
+    if (same) return console.log('Firestore qoidalari dolzarb');
+    await rules.releaseFirestoreRulesetFromSource(source);
+    console.log("Firestore qoidalari yangilandi (ko'p do'konli)");
+  } catch (e) {
+    console.error("Firestore qoidalarini e'lon qilib bo'lmadi:", e.message);
+  }
+}
+
 // ---------- Ishga tushirish ----------
+await publishRules();
 await startShop('', MAIN_TOKEN);
 root.collection('signupReq').onSnapshot(snap => {
   for (const ch of snap.docChanges()) if (ch.type !== 'removed') handleSignup(ch.doc).catch(e => console.error('signup', e.message));

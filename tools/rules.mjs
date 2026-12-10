@@ -50,5 +50,7 @@ const out = `${base.slice(0, start)}${rootBody}
 ${indent(shop)}
     }
 ${base.slice(end)}`;
-writeFileSync(new URL('../firestore.rules', import.meta.url), '// AVTOMATIK YARATILGAN — firestore.base.rules ni tahrirlang, so\'ng: node tools/rules.mjs\n' + out);
+const text = '// AVTOMATIK YARATILGAN — firestore.base.rules ni tahrirlang, so\'ng: node tools/rules.mjs\n' + out;
+writeFileSync(new URL('../firestore.rules', import.meta.url), text);
+writeFileSync(new URL('../bot/firestore.rules', import.meta.url), text);   // server o'zi e'lon qiladi
 console.log('firestore.rules yangilandi');
