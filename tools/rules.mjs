@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const base = readFileSync(new URL('../firestore.base.rules', import.meta.url), 'utf8');
 const open = base.indexOf('match /databases/{db}/documents {');
-const start = base.indexOf('{', open) + 1;
+const start = open + 'match /databases/{db}/documents {'.length;
 const end = base.lastIndexOf('}', base.lastIndexOf('}') - 1);
 const body = base.slice(start, end);
 
