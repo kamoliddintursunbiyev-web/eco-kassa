@@ -75,7 +75,8 @@ export const WHEN = ["Iloji boricha tez", "Bugun kechqurun", "Ertaga"];
 
 export function phoneOk(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
-  return digits.length >= 9 && digits.length <= 15;
+  if (digits.startsWith("998")) return digits.length === 12;   // O'zbekiston: +998 XX XXX XX XX
+  return digits.length === 9 || (digits.length >= 10 && digits.length <= 15);
 }
 
 // Buyurtma hujjati Firestore qoidasidagi kalitlar ro'yxatiga to'liq mos (firestore.rules → orders).
@@ -85,7 +86,7 @@ export function buildOrder(form, ls, user, initData, now = Date.now()) {
   return {
     ts: now,
     status: "new",
-    src: "telegram",
+    src: initData ? "telegram" : "web",
     name: String(form.name || "").trim().slice(0, 80),
     phone: String(form.phone || "").trim().slice(0, 30),
     delivery,

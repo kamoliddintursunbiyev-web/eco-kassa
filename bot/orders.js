@@ -134,8 +134,12 @@ export function initOrders(d) {
     const doc = { ...o, ...base };
     delete doc.initData;
     if (!ok) {
-      const now = Date.now(); unverified.push(now); while (unverified.length && now - unverified[0] > 600e3) unverified.shift();
-      if (unverified.length > 3) {
+      // Saytdan (brauzer) kelgan buyurtmada Telegram ma'lumoti bo'lmaydi — bu oddiy holat. Spam deb faqat:
+      // Telegram ID ko'rsatib tasdiqdan o'tmaganlar yoki bitta telefondan 10 daqiqada 3 tadan ko'pi, yoki umumiy 30 tadan ko'pi.
+      const now = Date.now(), key = o.tgId ? 'tg' : 'ph:' + String(o.phone || '').replace(/\D/g, '').slice(-9);
+      unverified.push({ t: now, key }); while (unverified.length && now - unverified[0].t > 600e3) unverified.shift();
+      const same = unverified.filter(x => x.key === key).length;
+      if (same > 3 || unverified.length > 30) {
         if (now - spamWarned > 3600e3) {
           spamWarned = now;
           for (const id of await admins()) { await send(id, '⚠️ <b>Diqqat:</b> 10 daqiqada ko\'p tasdiqlanmagan buyurtma keldi — spam bo\'lishi mumkin. Ular kassadagi «Buyurtmalar» bo\'limida «Tasdiqlanmagan» belgisi bilan turadi.'); await sleep(40); }

@@ -24,9 +24,17 @@ const haptic = {
 };
 
 const user = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+// Oddiy brauzerda ham Telegram skripti `Telegram.WebApp` ni yaratadi — haqiqiy Telegram belgisi: initData.
+const inTg = !!(tg && tg.initData);
+// Ko'p do'konli: ?d=<do'kon> — shu do'konning katalogi va buyurtmalari (shops/<do'kon>/...).
+const SHOP = (new URLSearchParams(location.search).get("d") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+const MAIN = !SHOP || SHOP === "main";
+const scope = (...p) => (MAIN ? p : ["shops", SHOP, ...p]);
+const CART_KEY = "shop.cart." + (MAIN ? "main" : SHOP), PENDING_KEY = "shop.pending." + (MAIN ? "main" : SHOP);
 const S = {
-  catalog: {}, loaded: false, failed: false,
-  cart: store.get("shop.cart", {}), q: "", c: "", view: "list", sending: false, sheet: null, error: "",
+  catalog: {}, loaded: false, failed: false, shop: MAIN ? "ok" : "loading",
+  cart: store.get(CART_KEY, MAIN ? store.get("shop.cart", {}) : {}), q: "", c: "", view: "list", sending: false, sheet: null, error: "",
+  pending: store.get(PENDING_KEY, null), lastNo: "",
   form: store.get("shop.form", null) || {
     name: user ? [user.first_name, user.last_name].filter(Boolean).join(" ") : "",
     phone: "", delivery: "pickup", address: "", comment: "", when: WHEN[0],
@@ -34,7 +42,7 @@ const S = {
 };
 const useMain = at("6.1") && !!tg.MainButton;
 
-function saveCart(next) { S.cart = next; store.set("shop.cart", next); }
+function saveCart(next) { S.cart = next; store.set(CART_KEY, next); }
 function toast(text) {
   const el = $("#toast");
   el.textContent = text; el.classList.add("on");
@@ -56,30 +64,44 @@ function cartBar() {
   return `<div class="bar"><button class="go" data-view="cart">Savat · ${count(ls)} ta · ${money(total(ls))} so'm</button></div>`;
 }
 
-function listView() {
+function listBody() {
   const all = visible(S.catalog);
-  const cats = categories(all);
   const shown = all.filter((p) => (!S.c || p.cat === S.c) && matches(p, S.q));
-  let body;
-  if (!S.loaded) body = `<div class="list cat">${'<div class="item sk"><i></i><i></i><i></i></div>'.repeat(6)}</div>`;
-  else if (!shown.length) body = `<div class="empty">${all.length ? "Hech narsa topilmadi. Boshqacha yozib ko'ring." : "Hozircha tovarlar qo'shilmagan"}</div>`;
-  else body = `<div class="list cat">${shown.map((p) => {
+  if (!S.loaded) return `<div class="list cat">${'<div class="item sk"><i></i><i></i><i></i></div>'.repeat(6)}</div>`;
+  if (!shown.length) return `<div class="empty">${all.length ? "Hech narsa topilmadi. Boshqacha yozib ko'ring." : "Hozircha tovarlar qo'shilmagan"}</div>`;
+  return `<div class="list cat">${shown.map((p) => {
     const q = S.cart[p.id] || 0;
     return `<div class="item ${p.inStock ? "" : "off"}"><button class="open" data-open="${esc(p.id)}" aria-label="${esc(p.name)}">${pic(p)}<span class="nm">${esc(p.name)}<small>${p.inStock ? money(p.price) + " so'm" : "Hozircha yo'q"}</small></span></button>
       ${p.inStock ? (q ? stepper(p.id, q) : `<button class="add" data-inc="${esc(p.id)}">Savatga</button>`) : ""}</div>`;
   }).join("")}</div>`;
-  const B = S.brand || { name: "Eco Aroma", tagline: "Tabiiy kosmetika va atirlar. Buyurtma bering — tayyorlab qo'yamiz", logo: "logo.png" };
-  return `<header class="hero">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.name)}">` : ""}<div><h1>${esc(B.name)}</h1><p>${esc(B.tagline)}</p></div>${modeButton()}</header>
-    <div class="sticky"><input class="search" id="q" type="search" placeholder="Qidirish: atir, krem, шампунь…" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">
+}
+
+function brand() {
+  if (S.brand) return S.brand;
+  return MAIN ? { name: "Eco Aroma", tagline: "Tabiiy kosmetika va atirlar. Buyurtma bering — tayyorlab qo'yamiz", logo: "logo.png" }
+    : { name: "", tagline: "", logo: "" };
+}
+
+function listView() {
+  if (S.shop === "missing") return `<div class="empty">Bunday do'kon topilmadi. Havolani tekshiring.</div>`;
+  if (S.shop === "closed") return `<div class="empty"><b>${esc(brand().name)}</b><br>Do'kon vaqtincha buyurtma qabul qilmayapti.</div>`;
+  const cats = categories(visible(S.catalog));
+  const B = brand();
+  return `<header class="hero">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.name)}">` : ""}<div><h1>${esc(B.name) || "&nbsp;"}</h1><p>${esc(B.tagline)}</p></div>${modeButton()}</header>
+    <div class="sticky"><input class="search" id="q" type="search" placeholder="${MAIN ? "Qidirish: atir, krem, шампунь…" : "Tovar qidirish…"}" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">
     ${cats.length > 1 ? `<div class="chips"><button data-c="" class="${S.c ? "" : "on"}">Hammasi</button>${cats.map((c) => `<button data-c="${esc(c)}" class="${S.c === c ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : ""}</div>
-    ${body}${cartBar()}`;
+    <div id="lst">${listBody()}</div>${cartBar()}`;
 }
 
 function cartView() {
   const ls = lines(S.cart, S.catalog);
   const f = S.form;
   const contact = at("6.9") && tg.requestContact;
-  const gone = Object.keys(S.cart).length - ls.length;
+  const gone = S.loaded ? Object.keys(S.cart).length - ls.length : 0;
+  if (gone > 0) {   // sotuvdan chiqqan tovarlarni savatdan haqiqatan olib tashlaymiz (bir marta xabar beriladi)
+    const keep = {}; for (const l of ls) keep[l.p.id] = l.qty;
+    store.set(CART_KEY, keep); S.cart = keep;
+  }
   return `<header class="top">${useMain ? "" : '<button class="back" data-view="list">← Orqaga</button>'}<h1>Savat</h1>${ls.length ? '<button class="link" data-clear>Tozalash</button>' : ""}</header>
     ${gone > 0 ? `<p class="note">${gone} ta tovar hozir sotuvda yo'q — savatdan chiqarildi.</p>` : ""}
     <div class="list">${ls.map((l) => `<div class="item row">${pic(l.p, "pic sm")}<div class="nm">${esc(l.p.name)}<small>${money(l.p.price * l.qty)} so'm</small>${l.qty > 1 ? `<em>${l.qty} × ${money(l.p.price)}</em>` : ""}</div>${stepper(l.p.id, l.qty)}</div>`).join("") || '<div class="empty">Savat bo\'sh. Katalogdan tovar tanlang.</div>'}</div>
@@ -97,9 +119,12 @@ function cartView() {
 }
 
 function doneView() {
+  const note = inTg
+    ? "Tez orada siz bilan bog'lanamiz. Qabul qilinganda botga xabar keladi — holatini «📦 Buyurtmalarim» tugmasida ko'rasiz."
+    : "Tez orada ko'rsatgan telefon raqamingizga qo'ng'iroq qilib, buyurtmani tasdiqlaymiz.";
   return `<div class="done"><div class="ok">✓</div><h1>Buyurtma qabul qilindi</h1>
-    <p>Tez orada siz bilan bog'lanamiz. Qabul qilinganda botga xabar keladi — holatini «📦 Buyurtmalarim» tugmasida ko'rasiz.</p>
-    <button class="go" data-close>Yopish</button><button class="go ghost" data-view="list">Yana xarid qilish</button></div>`;
+    ${S.lastNo ? `<p class="muted">Buyurtma kodi: <b>${esc(S.lastNo)}</b></p>` : ""}<p>${note}</p>
+    ${inTg ? '<button class="go" data-close>Yopish</button>' : ""}<button class="go ${inTg ? "ghost" : ""}" data-view="list">Yana xarid qilish</button></div>`;
 }
 
 function sheetView(p) {
@@ -153,8 +178,17 @@ function render() {
   syncTelegram();
 }
 
-function go(view) { $("#toast").classList.remove("on"); S.view = view; S.sheet = null; S.error = ""; render(); window.scrollTo(0, 0); }
-function back() { if (S.sheet) { S.sheet = null; render(); } else if (S.view !== "list") go("list"); }
+// Brauzerda telefonning «Orqaga» tugmasi do'kondan chiqib ketmasin: savat va tovar oynasi tarixga yoziladi.
+const webHistory = !inTg && !!(window.history && history.pushState);
+function go(view) {
+  $("#toast").classList.remove("on");
+  if (webHistory && view !== "list" && S.view === "list") call(() => history.pushState({ v: view }, ""));
+  S.view = view; S.sheet = null; S.error = ""; render(); window.scrollTo(0, 0);
+}
+function back() { if (S.sheet) { S.sheet = null; render(); } else if (S.view !== "list") { S.view = "list"; S.error = ""; render(); window.scrollTo(0, 0); } }
+if (webHistory) window.addEventListener("popstate", () => back());
+function openSheet(id) { if (webHistory && !S.sheet) call(() => history.pushState({ s: id }, "")); S.sheet = id; haptic.tap(); render(); }
+function shut() { if (webHistory && S.sheet) history.back(); else { S.sheet = null; render(); } }
 
 function readForm() {
   const form = $("#f");
@@ -172,15 +206,34 @@ async function submit() {
   const problem = validate(form, ls);
   if (problem) { S.error = problem; haptic.err(); render(); return; }
   S.sending = true; S.error = ""; render();
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  // Avvalgi urinish internet tufayli tugamagan bo'lsa — XUDDI SHU id bilan qayta yuboramiz: ikki buyurtma bo'lmaydi.
+  const retry = !!S.pending;
+  const id = S.pending || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const order = buildOrder(form, ls, user, tg && tg.initData);
-  try {
-    await Promise.race([setDoc(doc(db, ...scope("orders", id)), order), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 20000))]);
+  const done = () => {
+    S.pending = null; store.set(PENDING_KEY, null); S.lastNo = id.slice(-6).toUpperCase();
     saveCart({}); S.form = { ...S.form, comment: "" }; store.set("shop.form", S.form);
     S.sending = false; haptic.ok(); go("done");
-  } catch {
+  };
+  const write = setDoc(doc(db, ...scope("orders", id)), order);
+  let waited = false;
+  try {
+    await Promise.race([write, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 15000))]);
+    done();
+  } catch (e) {
+    if (retry && e && e.code === "permission-denied") { done(); return; }   // avvalgi urinish yetib borgan (qayta yozish taqiqlangan)
+    S.pending = id; store.set(PENDING_KEY, id);
+    if (e && e.message === "timeout") {
+      // Yozuv SDK navbatida qoladi va internet tiklanishi bilan o'zi yuboriladi — kutib turamiz.
+      waited = true;
+      S.error = "Internet sekin. Buyurtma saqlandi va ulanish tiklanishi bilan yuboriladi — qayta bosmang.";
+      render();
+      write.then(done, () => { S.sending = false; S.error = "Yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring."; haptic.err(); render(); });
+      return;
+    }
     S.sending = false; S.error = "Yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring."; haptic.err(); render();
   }
+  void waited;
 }
 
 function askContact() {
@@ -198,8 +251,8 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button,[data-shut]");
   if (!t) return;
   const d = t.dataset;
-  if (d.shut !== undefined) { S.sheet = null; render(); return; }
-  if (d.open) { S.sheet = d.open; haptic.tap(); render(); return; }
+  if (d.shut !== undefined) { shut(); return; }
+  if (d.open) { openSheet(d.open); return; }
   if (d.inc) {
     const before = S.cart[d.inc] || 0;
     saveCart(setQty(S.cart, d.inc, before + 1)); haptic.tap();
@@ -208,14 +261,23 @@ document.addEventListener("click", (e) => {
   }
   if (d.dec) { saveCart(setQty(S.cart, d.dec, (S.cart[d.dec] || 0) - 1)); haptic.tap(); readForm(); render(); return; }
   if (d.c !== undefined) { S.c = d.c; haptic.tap(); render(); return; }
-  if (d.view) { if (S.view === "cart") readForm(); go(d.view); return; }
-  if (d.clear !== undefined) { saveCart({}); render(); return; }
+  if (d.view) {
+    if (S.view === "cart") readForm();
+    if (d.view === "list" && webHistory && S.view !== "list") { history.back(); return; }   // popstate → back()
+    go(d.view); return;
+  }
+  if (d.clear !== undefined) { if (window.confirm("Savat tozalansinmi?")) { saveCart({}); render(); } return; }
   if (d.contact !== undefined) { askContact(); return; }
   if (d.mode !== undefined) { toggleMode(); return; }
-  if (d.close !== undefined) { if (tg && tg.close) tg.close(); else go("list"); }
+  if (d.retry !== undefined) { location.reload(); return; }
+  if (d.close !== undefined) { if (inTg) tg.close(); else go("list"); }
 });
+// Qidiruv: faqat ro'yxat qismi yangilanadi (butun sahifa va rasmlar qayta chizilmaydi), yozish bilan birga emas — 120 ms dan keyin.
 document.addEventListener("input", (e) => {
-  if (e.target.id === "q") { S.q = e.target.value; render(); }
+  if (e.target.id !== "q") return;
+  S.q = e.target.value;
+  clearTimeout(S.qt);
+  S.qt = setTimeout(() => { const el = $("#lst"); if (el) el.innerHTML = listBody(); else render(); }, 120);
 });
 document.addEventListener("change", (e) => {
   if (e.target.name === "delivery") { $("#addrL").hidden = e.target.value !== "delivery"; readForm(); }
@@ -230,10 +292,8 @@ if (tg) {
 // ---------- Ma'lumot ----------
 const app = initializeApp(window.ECO_FIREBASE_CONFIG);
 const db = initializeFirestore(app, {});
-// Ko'p do'konli: ?d=<do'kon> — shu do'konning katalogi va buyurtmalari (shops/<do'kon>/...).
-const SHOP = (new URLSearchParams(location.search).get("d") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
-const scope = (...p) => (SHOP && SHOP !== "main" ? ["shops", SHOP, ...p] : p);
 const auth = getAuth(app);
+const offline = (text) => { S.loaded = true; $("#app").innerHTML = `<div class="empty">${text}<br><br><button class="go" data-retry>Qayta urinish</button></div>`; };
 let reorder = parseReorder(location.hash);
 
 function applyReorder() {
@@ -255,20 +315,21 @@ function applyReorder() {
 render();
 onAuthStateChanged(auth, (u) => {
   if (!u) {
-    signInAnonymously(auth).catch(() => { S.loaded = true; $("#app").innerHTML = '<div class="empty">Internetga ulanib bo\'lmadi. Ilovani qayta oching.</div>'; });
+    signInAnonymously(auth).catch(() => offline("Internetga ulanib bo'lmadi."));
     return;
   }
-  if (SHOP && SHOP !== "main") onSnapshot(doc(db, "shops", SHOP), (d) => {
-    const x = d.exists() ? d.data() : {};
-    S.brand = { name: x.name || "Do'kon", tagline: "Buyurtma bering — tayyorlab qo'yamiz", logo: "" };
+  if (!MAIN) onSnapshot(doc(db, "shops", SHOP), (d) => {
+    const x = d.exists() ? d.data() : null;
+    S.brand = { name: (x && x.name) || "Do'kon", tagline: "Buyurtma bering — tayyorlab qo'yamiz", logo: "" };
+    S.shop = !x ? "missing" : (x.blocked || (x.activeUntil && x.activeUntil < Date.now())) ? "closed" : "ok";
     document.title = S.brand.name;
     render();
-  }, () => {});
+  }, () => { S.shop = "missing"; render(); });
   onSnapshot(collection(db, ...scope("catalog")), (snap) => {
     const next = {};
     snap.forEach((d) => { next[d.id] = { id: d.id, ...d.data() }; });
     S.catalog = next; S.loaded = true;
     applyReorder();
     render();
-  }, () => { $("#app").innerHTML = '<div class="empty">Katalog yuklanmadi. Internetni tekshiring.</div>'; });
+  }, () => offline("Katalog yuklanmadi. Internetni tekshiring."));
 });

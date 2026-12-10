@@ -4,6 +4,7 @@
 // GitHub Pages index.html ni o'zi tarqatadi, shuning uchun build natijasi ham repoga commit qilinadi.
 import fs from "fs";
 import { build, transform } from "esbuild";
+import { fileURLToPath } from "url";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -37,7 +38,7 @@ console.log(`index.html tayyor: ${(html.length / 1024).toFixed(0)} KB`);
 const shopShell = read("./src/shop/shell.html");
 const shopCss = read("./src/shop/shop.css");
 const shopJs = await build({
-  entryPoints: [new URL("./src/shop/shop.js", import.meta.url).pathname],
+  entryPoints: [fileURLToPath(new URL("./src/shop/shop.js", import.meta.url))],
   bundle: true,
   write: false,
   minify: true,
