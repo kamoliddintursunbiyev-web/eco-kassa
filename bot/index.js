@@ -20,7 +20,19 @@ const withShop = (url, id) => { const u = new URL(url); if (id) u.searchParams.s
 globalThis.__ECO = { admin, root, shops: new Map(), platformCommand: text => platformCommand(root, text),
   platformAdmins: String(process.env.PLATFORM_ADMINS || '').split(/[,\s]+/).filter(Boolean).map(Number) };
 
+// Do'kon kartasi (nomi, blok, obuna muddati) — ishlab turgan nusxaga ham darhol yetadi.
+const cards = new Map();
+function applyCard(id, d) {
+  const cfg = globalThis.__ECO.shops.get(id); if (!cfg) return;
+  cfg.name = String(d.name || ''); cfg.blocked = !!d.blocked; cfg.activeUntil = Number(d.activeUntil) || 0;
+}
+
 async function startShop(id, token) {
+  // Bitta botni ikki joy o'qisa (409) yangilanishlar bo'linib ketadi va hisobotlar ikki marta keladi.
+  if (id && token && (token === MAIN_TOKEN || [...globalThis.__ECO.shops.values()].some(s => s.id !== id && s.token === token))) {
+    console.error(`[${id}] bu bot tokeni boshqa do'konda ishlatilmoqda — bot ulanmadi`);
+    token = '';
+  }
   const running = globalThis.__ECO.shops.get(id);
   if (running) {
     if (running.token === token) return;
@@ -32,7 +44,9 @@ async function startShop(id, token) {
   globalThis.__ECO.shops.set(id, {
     id, token, db: scoped(root, id ? `shops/${id}/` : ''),
     shopUrl: withShop(SHOP_URL, id), kassaUrl: withShop(KASSA_URL, id), stopped: false,
+    name: '', blocked: false, activeUntil: 0,
   });
+  if (cards.has(id)) applyCard(id, cards.get(id));
   await import('./shop.js' + (id ? `?id=${encodeURIComponent(id)}` : ''));
 }
 
@@ -99,6 +113,9 @@ async function publishRules() {
   }
 }
 
+// Bitta do'kondagi kutilmagan xato (masalan, Telegram'ga ulanish uzilishi) butun serverni yiqitmasin.
+process.on('unhandledRejection', e => console.error('unhandledRejection:', (e && e.message) || e));
+
 // ---------- Ishga tushirish ----------
 await publishRules();
 await startShop('', MAIN_TOKEN);
@@ -111,6 +128,7 @@ const watched = new Set();
 root.collection('shops').onSnapshot(snap => {
   for (const ch of snap.docChanges()) {
     const id = ch.doc.id;
+    if (ch.type !== 'removed') { cards.set(id, ch.doc.data() || {}); applyCard(id, ch.doc.data() || {}); }
     if (ch.type === 'removed' || watched.has(id)) continue;
     watched.add(id);
     let first = true;

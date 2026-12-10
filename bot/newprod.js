@@ -73,6 +73,7 @@ async function staffName(id) {
 // ---------- AI: rasmdan nom va toifani o'qish (kassadagi Gemini kaliti) ----------
 let gemModel = null;
 async function gemKey() {
+  if (C.aiKey) return (await C.aiKey('photo')) || '';   // do'kon kaliti yoki platforma kaliti kunlik limit bilan
   let key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) { const d = await C.db.doc('private/ai').get(); key = d.exists ? String(d.data().aiKey || '').trim() : ''; }
   return key;

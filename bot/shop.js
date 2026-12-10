@@ -22,9 +22,21 @@ const db = CFG.db;                                     // shu do'kon ichidagi yo
 const API = `https://api.telegram.org/bot${TOKEN}/`;
 const LOG = SHOP_ID ? `[${SHOP_ID}] ` : '';
 
+// Do'kon ishlayaptimi: asosiy do'kon doim; yangilari — bloklanmagan va obuna muddati tugamagan bo'lsa.
+const active = () => !SHOP_ID || (!CFG.blocked && !(CFG.activeUntil && CFG.activeUntil < Date.now()));
+const BRAND = () => CFG.name || 'Eco Aroma';
+// Shu moduldagi barcha jadval ishlari (hisobot, zaxira, eslatma...) faqat do'kon faol bo'lsa ishlaydi.
+const setInterval = (fn, ms) => globalThis.setInterval(() => { if (active()) return fn(); }, ms);
+
 async function tg(method, body = {}) {
   if (!TOKEN) return { ok: false, description: 'bot ulanmagan' };   // do'kon o'z botini hali ulamagan
-  const r = await fetch(API + method, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let r;
+  try {
+    r = await fetch(API + method, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch (e) {   // tarmoq uzilishi serverni yiqitmasin
+    if (method !== 'getUpdates') console.error(LOG + method, 'tarmoq:', e.message);
+    return { ok: false, description: 'tarmoq: ' + e.message };
+  }
   const j = await r.json().catch(() => ({}));
   if (!j.ok && method !== 'getUpdates') console.error(LOG + method, j.description);
   return j;
@@ -70,7 +82,7 @@ async function settings() { const s = await db.doc('meta/settings').get(); retur
 async function userState(id) { const s = await db.doc(`tgUsers/${id}`).get(); return s.exists ? s.data() : null; }
 async function clientOf(u) { if (!u || !u.clientId) return null; const c = await db.doc(`clients/${u.clientId}`).get(); return c.exists ? { id: c.id, ...c.data() } : null; }
 async function send(chat, text, kb) { return tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup: kb, link_preview_options: { is_disabled: true } }); }
-initNewProd({ db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL });
+initNewProd({ db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL, aiKey: kind => aiKey(kind) });
 initExpense({ db, tg, send, esc, money, LINE, adminKb });
 
 // ---------- Rahbar (do'kon egasi) ----------
@@ -206,7 +218,7 @@ function promoActive(p) {
 
 async function askName(chat, from) {
   await db.doc(`tgUsers/${from.id}`).set({ step: 'name', ts: Date.now() }, { merge: true });
-  await send(chat, `Assalomu alaykum! 🌿\n<b>Eco Aroma</b> botiga xush kelibsiz.\n${LINE}\nBu yerda xaridlaringiz, keshbek va aksiyalarni ko'rasiz.\n\nRo'yxatdan o'tish uchun <b>ismingizni</b> yozing:`, { remove_keyboard: true });
+  await send(chat, `Assalomu alaykum! 🌿\n<b>${esc(BRAND())}</b> botiga xush kelibsiz.\n${LINE}\nBu yerda xaridlaringiz, keshbek va aksiyalarni ko'rasiz.\n\nRo'yxatdan o'tish uchun <b>ismingizni</b> yozing:`, { remove_keyboard: true });
 }
 
 async function onMessage(m) {
@@ -329,7 +341,7 @@ async function onMessage(m) {
   }
   if (text === B.contact) {
     const st = await settings();
-    return send(chat, `☎️ <b>${esc(st.shopName || 'Eco Aroma')}</b>${st.phone ? `\n📱 ${esc(st.phone)}` : ''}\n\nBuyurtma berish uchun «🛍 Do'kon» tugmasini bosing.`, kb);
+    return send(chat, `☎️ <b>${esc(st.shopName || BRAND())}</b>${st.phone ? `\n📱 ${esc(st.phone)}` : ''}\n\nBuyurtma berish uchun «🛍 Do'kon» tugmasini bosing.`, kb);
   }
   if (text === B.orders || text === '/buyurtmalar') return ORD.myOrders(chat, from.id, kb);
 
@@ -532,7 +544,7 @@ setInterval(async () => {
     if (bs.exists && bs.data().lastBday === key) return;
     await db.doc('meta/botState').set({ lastBday: key }, { merge: true });
     const st = await settings(); const pct = Number(st.bdayPct) || 0, rng = st.bdayRange == null ? 3 : Number(st.bdayRange) || 0;
-    const md = key.slice(5); const shop = st.shopName || 'Eco Aroma';
+    const md = key.slice(5); const shop = st.shopName || BRAND();
     const list = (await db.collection('clients').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.bday && String(c.bday).slice(5) === md && !c.archived);
     for (const c of list) if (c.tgId) { await tg('sendMessage', { chat_id: c.tgId, parse_mode: 'HTML', reply_markup: mainKb, text: `🎂 <b>${esc(c.name || '')}, tug'ilgan kuningiz bilan!</b>\n${LINE}\n${esc(shop)} jamoasi sizga sog'lik, baxt va go'zallik tilaydi 🌸${pct ? `\n\n🎁 Sizga sovg'a: <b>${pct}% chegirma</b>${rng ? ` (${rng} kun ichida)` : ''}.\nDo'konga kelganingizda kassada o'zi hisoblanadi.` : ''}` }); await sleep(60); }
     if (list.length) await notifyAdmins(`🎂 <b>Bugun tug'ilgan kun</b>\n${list.map(c => `• ${esc(c.name)}${c.phone ? ' · ' + esc(c.phone) : ''}`).join('\n')}`);
@@ -698,7 +710,7 @@ setInterval(async () => {
     const key = t.toISOString().slice(0, 10); const bs = await db.doc('meta/botState').get();
     if (bs.exists && bs.data().lastAutoMsg === key) return;
     await db.doc('meta/botState').set({ lastAutoMsg: key }, { merge: true });
-    const shop = st.shopName || 'Eco Aroma', now = Date.now(), D = 864e5;
+    const shop = st.shopName || BRAND(), now = Date.now(), D = 864e5;
     const cls = (await db.collection('clients').get()).docs.map(d => ({ id: d.id, ref: d.ref, ...d.data() })).filter(c => c.tgId && !c.archived);
     const byId = new Map(cls.map(c => [c.id, c])), done = new Set(); let nR = 0, nW = 0;
     const busy = c => done.has(c.id) || (c.offer && Number(c.offer.until) > now);
@@ -743,7 +755,7 @@ setInterval(async () => {
     if (bs.exists && bs.data().lastDebtRemind === key) return;
     await db.doc('meta/botState').set({ lastDebtRemind: key }, { merge: true });
     const every = Math.max(3, Number(dr.days) || 7) * 864e5, min = Math.max(0, Number(dr.min) || 10000), now = Date.now();
-    const shop = st.shopName || 'Eco Aroma';
+    const shop = st.shopName || BRAND();
     const list = (await db.collection('clients').get()).docs.map(d => ({ ref: d.ref, id: d.id, ...d.data() }))
       .filter(c => c.tgId && !c.archived && Number(c.debt) >= min && now - (Number(c.debtRemTs) || 0) >= every && now - (Number(c.lastTs) || 0) >= 3 * 864e5);
     let n = 0, total = 0;
@@ -787,7 +799,7 @@ async function dailyVoiceText() {
   const cdebt = (await db.collection('clients').get()).docs.reduce((x, d) => x + Math.max(0, Number(d.data().debt) || 0), 0);
   const rets = (await db.collection('returns').where('ts', '>=', a).get()).docs.map(d => d.data()).filter(r => r.ts < b);
   const st = await settings();
-  const L = [`Assalomu alaykum. ${st.shopName || 'Eco Aroma'} do'konining bugungi hisoboti.`];
+  const L = [`Assalomu alaykum. ${st.shopName || BRAND()} do'konining bugungi hisoboti.`];
   if (!T.length) L.push('Bugun savdo bo\'lmadi.');
   else {
     L.push(`Bugun ${uzNum(T.length)} ta chek bo'yicha ${uzSum(tot)} savdo bo'ldi.`);
@@ -813,17 +825,38 @@ const pcmToMp3 = (pcm, rate) => {
   const f = enc.flush(); if (f.length) out.push(Buffer.from(f));
   return Buffer.concat(out);
 };
+// AI kaliti: asosiy do'kon — platforma kaliti (GEMINI_API_KEY) yoki kassadagi kalit.
+// Yangi do'kon — avval o'z kaliti (kassa Sozlamalari → AI); bo'lmasa platforma kaliti KUNLIK LIMIT bilan
+// (AI_FREE_PHOTO, AI_FREE_TTS), aks holda platforma egasining kaliti cheksiz sarflanib ketardi.
+const AI_LIMITS = { photo: Number(process.env.AI_FREE_PHOTO || 20), tts: Number(process.env.AI_FREE_TTS || 3) };
+export const AI_LIMIT_MSG = "Bugungi bepul AI limiti tugadi. Cheksiz ishlatish uchun kassada Sozlamalar → AI bo'limiga o'z Gemini kalitingizni qo'ying.";
+async function aiKey(kind) {
+  const own = await db.doc('private/ai').get().then(d => (d.exists ? String(d.data().aiKey || '').trim() : '')).catch(() => '');
+  const env = (process.env.GEMINI_API_KEY || '').trim();
+  if (!SHOP_ID) return env || own;
+  if (own) return own;
+  if (!env) return '';
+  const ref = db.doc('private/aiUsage'), day = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+  const ok = await db.runTransaction(async t => {
+    const d = (await t.get(ref)).data() || {}, used = d.day === day ? Number(d[kind]) || 0 : 0;
+    if (used >= (AI_LIMITS[kind] ?? 0)) return false;
+    t.set(ref, d.day === day ? { ...d, [kind]: used + 1 } : { day, [kind]: 1 });
+    return true;
+  }).catch(e => { console.error(LOG + 'aiUsage', e.message); return false; });
+  return ok ? env : null;   // null — limit tugadi
+}
+
 async function tts(text) {
   const AK = (process.env.AZURE_SPEECH_KEY || '').trim(), AR = (process.env.AZURE_SPEECH_REGION || '').trim();
-  if (AK && AR) {
+  if (AK && AR && !SHOP_ID) {
     const ssml = `<speak version="1.0" xml:lang="uz-UZ"><voice name="${process.env.AZURE_VOICE || 'uz-UZ-MadinaNeural'}">${esc(text)}</voice></speak>`;
     const r = await fetch(`https://${AR}.tts.speech.microsoft.com/cognitiveservices/v1`, { method: 'POST', body: ssml,
       headers: { 'Ocp-Apim-Subscription-Key': AK, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'ogg-24khz-16bit-mono-opus', 'User-Agent': 'eco-kassa-bot' } });
     if (!r.ok) throw new Error('azure ' + r.status);
     return { buf: Buffer.from(await r.arrayBuffer()), name: 'hisobot.ogg' };
   }
-  let key = (process.env.GEMINI_API_KEY || '').trim();
-  if (!key) { const d = await db.doc('private/ai').get(); key = d.exists ? String(d.data().aiKey || '').trim() : ''; }
+  const key = await aiKey('tts');
+  if (key === null) throw new Error(AI_LIMIT_MSG);
   if (!key) throw new Error('ovoz uchun kalit yo\'q (kassada AI kaliti yoki AZURE_SPEECH_KEY kerak)');
   const models = [...new Set([(process.env.TTS_MODEL || '').trim(), 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter(Boolean))];
   let last = '';
@@ -844,8 +877,10 @@ async function tts(text) {
   throw new Error('gemini tts — ' + last);
 }
 async function sendVoiceReport(to) {
+  const ids = to || await admins();
+  if (!TOKEN || !ids.length) return;   // yuboradigan bot yoki oluvchi yo'q — AI va o'qishlarni behuda sarflamaymiz
   const { buf, name } = await tts(await dailyVoiceText());
-  for (const id of (to || await admins())) {
+  for (const id of ids) {
     const fd = new FormData(); fd.append('chat_id', String(id)); fd.append('caption', '🔊 Kunlik hisobot (ovozli)');
     fd.append('voice', new Blob([buf]), name);
     const r = await fetch(API + 'sendVoice', { method: 'POST', body: fd }).then(x => x.json()).catch(e => ({ ok: false, description: e.message }));
@@ -959,7 +994,8 @@ async function main() {
   while (!CFG.stopped) {
     const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }).catch(() => null);
     if (!r || !r.ok) { if (r && r.error_code === 409) console.error(LOG + '409: botni boshqa dastur ham o\'qiyapti'); await sleep(5000); continue; }
+    if (!active()) { offset = r.result.length ? r.result[r.result.length - 1].update_id + 1 : offset; await sleep(60e3); continue; }
     for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => console.error('msg', e)); else if (up.callback_query) onCallback(up.callback_query).catch(e => console.error('cb', e)); }
   }
 }
-main();
+main().catch(e => console.error(LOG + 'bot to\'xtadi:', e.message));
