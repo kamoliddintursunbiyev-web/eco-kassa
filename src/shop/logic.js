@@ -27,7 +27,7 @@ export function matches(product, query) {
 export function visible(catalog) {
   return Object.values(catalog)
     .filter((p) => p && !p.hidden && p.name)
-    .sort((a, b) => Number(!!b.inStock) - Number(!!a.inStock) || String(a.name).localeCompare(String(b.name)));
+    .sort((a, b) => Number(!!b.inStock) - Number(!!a.inStock) || fold(a.name).localeCompare(fold(b.name), "en"));
 }
 
 export function categories(products) {
