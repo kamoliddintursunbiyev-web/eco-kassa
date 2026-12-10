@@ -26,6 +26,9 @@ shop = must(shop, "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/ow
 shop = must(shop, "allow read: if isOwner() || can('addProd') || can('editProd');").replace(
   "allow read: if isOwner() || can('addProd') || can('editProd');",
   "allow read: if d != 'bot' && (isOwner() || can('addProd') || can('editProd'));");
+// Ichki (do'kon) qamrovdagi funksiyalar tashqi bilan bir xil nomda bo'lmasin — oxiriga «S» qo'shiladi.
+for (const name of [...new Set([...shop.matchAll(/function (\w+)\(/g)].map(m => m[1]))])
+  shop = shop.replace(new RegExp(`\\b${name}\\(`, 'g'), `${name}S(`);
 const indent = t => t.split('\n').map(l => (l.trim() ? '  ' + l : l)).join('\n');
 
 let rootBody = must(body, "'clients','payments','stockLog','certUses','private']);").replace(
@@ -50,7 +53,7 @@ const out = `${base.slice(0, start)}${rootBody}
 ${indent(shop)}
     }
 ${base.slice(end)}`;
-const text = '// AVTOMATIK YARATILGAN — firestore.base.rules ni tahrirlang, so\'ng: node tools/rules.mjs\n' + out;
+const text = out.replace("rules_version = '2';", "rules_version = '2';\n// AVTOMATIK YARATILGAN — firestore.base.rules ni tahrirlang, so'ng: node tools/rules.mjs");
 writeFileSync(new URL('../firestore.rules', import.meta.url), text);
 writeFileSync(new URL('../bot/firestore.rules', import.meta.url), text);   // server o'zi e'lon qiladi
 console.log('firestore.rules yangilandi');

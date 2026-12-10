@@ -83,6 +83,17 @@ async function publishRules() {
     console.log("Firestore qoidalari yangilandi (ko'p do'konli)");
   } catch (e) {
     console.error("Firestore qoidalarini e'lon qilib bo'lmadi:", e.message);
+    try {  // aniq xato joyini ko'rsatish (Rules API test)
+      const { readFileSync } = await import('node:fs');
+      const content = readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8');
+      const tok = (await admin.app().options.credential.getAccessToken()).access_token;
+      const pid = JSON.parse(SA).project_id;
+      const r = await fetch(`https://firebaserules.googleapis.com/v1/projects/${pid}:test`, { method: 'POST',
+        headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: { files: [{ name: 'firestore.rules', content }] } }) });
+      const j = await r.json();
+      for (const i of (j.issues || []).slice(0, 10)) console.error('RULES', i.severity, `${i.sourcePosition?.line}:${i.sourcePosition?.column}`, i.description);
+    } catch (x) { console.error('rules test', x.message); }
   }
 }
 
