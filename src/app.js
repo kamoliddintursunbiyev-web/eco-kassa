@@ -9999,7 +9999,7 @@ function showLogin() {
         "Shu login va parol bilan hamma narsani boshqarasiz. Eslab qoling!",
         authFields.name +
           authFields.login() +
-          authFields.pw("Parol (kamida 6 belgi)", "new-password") +
+          authFields.pw("Parol (kamida 8 belgi, harf + raqam)", "new-password") +
           authFields.pw2,
         "Yaratish",
       ),
@@ -10102,11 +10102,15 @@ async function BT() {
   let r = await legacyHash(t);
   try {
     if (authUi.mode === "first") {
+      // Qayta urinish: avvalgi urinishda secret yozilib, internet uzilgan bo'lsa qayta yozish taqiqlanadi —
+      // shunda to'xtamay davom etamiz (qurilma yozuvi parol mos kelsagina o'tadi).
       (await i(
         fsSetDoc(fsDoc(fire.db, "secret", "owner"), {
           pinHash: r,
         }),
-      ),
+      ).catch((x) => {
+        if (!x || x.code !== "permission-denied") throw x;
+      }),
         await i(
           fsSetDoc(fsDoc(fire.db, "devices", fire.user.uid), {
             pinHash: r,
@@ -10166,7 +10170,7 @@ async function BT() {
       s.code === "timeout" || s.code === "unavailable"
         ? "Internet kerak \u2014 qayta urinib ko'ring"
         : authUi.mode === "first"
-          ? "Do'kon allaqachon sozlangan \u2014 rahbar login/paroli bilan ulang"
+          ? "Do'kon allaqachon sozlangan yoki bu brauzer do'kon ochilgan brauzer emas \u2014 rahbar login/paroli bilan ulang yoki do'konni ochgan brauzerda sozlang"
           : "Rahbarning paroli noto'g'ri",
     );
   }
