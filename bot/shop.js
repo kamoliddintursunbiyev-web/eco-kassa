@@ -213,7 +213,8 @@ async function onMessage(m) {
   const chat = m.chat.id, from = m.from; if (m.chat.type !== 'private') return;
   const text = (m.text || '').trim();
   // Platforma egasi (asosiy botda): do'konlar ro'yxati, obunani uzaytirish, bloklash
-  if (!SHOP_ID && /^\/(dokonlar|uzaytir|bloklash|ochish)\b/.test(text) && globalThis.__ECO.platformAdmins.includes(from.id)) {
+  const PA = globalThis.__ECO.platformAdmins;   // bo'sh bo'lsa — asosiy do'kon rahbarlari platforma egasi
+  if (!SHOP_ID && /^\/(dokonlar|uzaytir|bloklash|ochish)\b/.test(text) && (PA.length ? PA.includes(from.id) : await isAdmin(from.id))) {
     const reply = await globalThis.__ECO.platformCommand(text).catch(e => 'Xato: ' + e.message);
     if (reply) return send(chat, reply);
   }

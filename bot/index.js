@@ -63,7 +63,9 @@ async function handleSignup(doc) {
 
 // Platforma egasiga xabar (asosiy bot orqali)
 async function notifyPlatform(text) {
-  for (const id of String(process.env.PLATFORM_ADMINS || '').split(/[,\s]+/).filter(Boolean)) {
+  let ids = globalThis.__ECO.platformAdmins;
+  if (!ids.length) ids = ((await root.doc('meta/botAdmins').get().catch(() => null))?.data() || {}).ids || [];
+  for (const id of ids) {
     await fetch(`https://api.telegram.org/bot${MAIN_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: id, text, parse_mode: 'HTML' }) }).catch(() => {});
   }
