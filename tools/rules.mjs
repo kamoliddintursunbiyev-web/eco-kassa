@@ -1,0 +1,54 @@
+// firestore.rules generatsiyasi: firestore.base.rules (bitta do'kon qoidalari) →
+//   1) asosiy do'kon (Firestore ildizi) — o'zgarishsiz;
+//   2) har bir yangi do'kon: shops/{shop}/... — xuddi shu qoidalar, yo'llar do'kon ichida,
+//      + to'lov muddati (activeUntil) tugasa kassa qurilmalari ishlamaydi,
+//      + birinchi rahbarni faqat do'konni ochgan qurilma o'rnatadi, bot tokenini kassa o'qiy olmaydi;
+//   3) signupReq — do'kon ochish so'rovi (server bajaradi).
+// Ishlatish: node tools/rules.mjs  (build.mjs ham chaqiradi)
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const base = readFileSync(new URL('../firestore.base.rules', import.meta.url), 'utf8');
+const open = base.indexOf('match /databases/{db}/documents {');
+const start = base.indexOf('{', open) + 1;
+const end = base.lastIndexOf('}', base.lastIndexOf('}') - 1);
+const body = base.slice(start, end);
+
+const must = (text, find) => { if (!text.includes(find)) throw new Error('rules.mjs: topilmadi: ' + find); return text; };
+let shop = body.replaceAll('/databases/$(db)/documents/', '/databases/$(db)/documents/shops/$(shop)/');
+shop = must(shop, 'function isDevice() {\n      return request.auth != null').replace(
+  'function isDevice() {\n      return request.auth != null',
+  'function shopDoc() {\n      return get(/databases/$(db)/documents/shops/$(shop)).data;\n    }\n' +
+  '    function shopActive() {\n      return shopDoc().get(\'activeUntil\', 0) > request.time.toMillis() && shopDoc().get(\'blocked\', false) != true;\n    }\n' +
+  '    function isDevice() {\n      return request.auth != null && shopActive()');
+shop = must(shop, "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner);").replace(
+  "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner);",
+  "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner)\n        && request.auth.uid == shopDoc().get('ownerDevice', '');");
+shop = must(shop, "allow read: if isOwner() || can('addProd') || can('editProd');").replace(
+  "allow read: if isOwner() || can('addProd') || can('editProd');",
+  "allow read: if d != 'bot' && (isOwner() || can('addProd') || can('editProd'));");
+const indent = t => t.split('\n').map(l => (l.trim() ? '  ' + l : l)).join('\n');
+
+let rootBody = must(body, "'clients','payments','stockLog','certUses','private']);").replace(
+  "'clients','payments','stockLog','certUses','private']);",
+  "'clients','payments','stockLog','certUses','private','shops','signupReq']);");
+
+const out = `${base.slice(0, start)}${rootBody}
+    // ================= Ko'p do'konli platforma =================
+    // Do'kon ochish so'rovi: faqat o'z qurilmasi uchun, server bajaradi va natijani yozadi.
+    match /signupReq/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'ts'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
+      allow update, delete: if false;
+    }
+    // Do'kon kartasi (nom, muddat) — hamma o'qiydi (do'kon sahifasi uchun), faqat server yozadi.
+    match /shops/{shop} {
+      allow read: if true;
+      allow write: if false;
+${indent(shop)}
+    }
+${base.slice(end)}`;
+writeFileSync(new URL('../firestore.rules', import.meta.url), '// AVTOMATIK YARATILGAN — firestore.base.rules ni tahrirlang, so\'ng: node tools/rules.mjs\n' + out);
+console.log('firestore.rules yangilandi');

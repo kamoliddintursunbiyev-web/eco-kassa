@@ -68,7 +68,8 @@ function listView() {
     return `<div class="item ${p.inStock ? "" : "off"}"><button class="open" data-open="${esc(p.id)}" aria-label="${esc(p.name)}">${pic(p)}<span class="nm">${esc(p.name)}<small>${p.inStock ? money(p.price) + " so'm" : "Hozircha yo'q"}</small></span></button>
       ${p.inStock ? (q ? stepper(p.id, q) : `<button class="add" data-inc="${esc(p.id)}">Savatga</button>`) : ""}</div>`;
   }).join("")}</div>`;
-  return `<header class="hero"><img src="logo.png" alt="Eco Aroma"><div><h1>Eco Aroma</h1><p>Tabiiy kosmetika va atirlar. Buyurtma bering — tayyorlab qo'yamiz</p></div>${modeButton()}</header>
+  const B = S.brand || { name: "Eco Aroma", tagline: "Tabiiy kosmetika va atirlar. Buyurtma bering — tayyorlab qo'yamiz", logo: "logo.png" };
+  return `<header class="hero">${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.name)}">` : ""}<div><h1>${esc(B.name)}</h1><p>${esc(B.tagline)}</p></div>${modeButton()}</header>
     <div class="sticky"><input class="search" id="q" type="search" placeholder="Qidirish: atir, krem, шампунь…" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search">
     ${cats.length > 1 ? `<div class="chips"><button data-c="" class="${S.c ? "" : "on"}">Hammasi</button>${cats.map((c) => `<button data-c="${esc(c)}" class="${S.c === c ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : ""}</div>
     ${body}${cartBar()}`;
@@ -174,7 +175,7 @@ async function submit() {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const order = buildOrder(form, ls, user, tg && tg.initData);
   try {
-    await Promise.race([setDoc(doc(db, "orders", id), order), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 20000))]);
+    await Promise.race([setDoc(doc(db, ...scope("orders", id)), order), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 20000))]);
     saveCart({}); S.form = { ...S.form, comment: "" }; store.set("shop.form", S.form);
     S.sending = false; haptic.ok(); go("done");
   } catch {
@@ -229,6 +230,9 @@ if (tg) {
 // ---------- Ma'lumot ----------
 const app = initializeApp(window.ECO_FIREBASE_CONFIG);
 const db = initializeFirestore(app, {});
+// Ko'p do'konli: ?d=<do'kon> — shu do'konning katalogi va buyurtmalari (shops/<do'kon>/...).
+const SHOP = (new URLSearchParams(location.search).get("d") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+const scope = (...p) => (SHOP && SHOP !== "main" ? ["shops", SHOP, ...p] : p);
 const auth = getAuth(app);
 let reorder = parseReorder(location.hash);
 
@@ -254,7 +258,13 @@ onAuthStateChanged(auth, (u) => {
     signInAnonymously(auth).catch(() => { S.loaded = true; $("#app").innerHTML = '<div class="empty">Internetga ulanib bo\'lmadi. Ilovani qayta oching.</div>'; });
     return;
   }
-  onSnapshot(collection(db, "catalog"), (snap) => {
+  if (SHOP && SHOP !== "main") onSnapshot(doc(db, "shops", SHOP), (d) => {
+    const x = d.exists() ? d.data() : {};
+    S.brand = { name: x.name || "Do'kon", tagline: "Buyurtma bering — tayyorlab qo'yamiz", logo: "" };
+    document.title = S.brand.name;
+    render();
+  }, () => {});
+  onSnapshot(collection(db, ...scope("catalog")), (snap) => {
     const next = {};
     snap.forEach((d) => { next[d.id] = { id: d.id, ...d.data() }; });
     S.catalog = next; S.loaded = true;

@@ -20,6 +20,26 @@ var fsIncrement = Ly,
   onAuthStateChanged = El,
   signInAnonymously = Il;
 
+/* ---------- Ko'p do'konli platforma ----------
+   ?d=<do'kon> — yangi do'konlar ma'lumoti shops/<do'kon>/... ostida (asosiy Eco Aroma — ildizda, ?d=main).
+   Barcha fsDoc/fsCollection chaqiruvlari avtomatik shu do'kon ichiga yo'naltiriladi. */
+var SHOP = (() => {
+  try {
+    let q = new URLSearchParams(location.search).get("d");
+    if (q === "main") return (localStorage.removeItem("eco.shop"), "");
+    if (q) return ((q = q.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40)), localStorage.setItem("eco.shop", q), q);
+    return (localStorage.getItem("eco.shop") || "").replace(/[^a-z0-9-]/g, "");
+  } catch {
+    return "";
+  }
+})();
+var rootDoc = ct,
+  rootCollection = ai;
+fsDoc = (db, ...p) => (SHOP && db && db.type === "firestore" ? ct(db, "shops", SHOP, ...p) : ct(db, ...p));
+fsCollection = (db, ...p) => (SHOP && db && db.type === "firestore" ? ai(db, "shops", SHOP, ...p) : ai(db, ...p));
+var GLOBAL_KEYS = ["eco.shop", "eco.mode", "eco.fbconfig", "eco.bp"],
+  nsKey = (k) => (SHOP && String(k).startsWith("eco.") && !GLOBAL_KEYS.includes(k) ? "eco@" + SHOP + k.slice(3) : k);
+
 var state = {
     db: null,
     dl: null,
@@ -94,6 +114,7 @@ function toast(n) {
 }
 var store = {
   get(n, e) {
+    n = nsKey(n);
     try {
       let t = localStorage.getItem(n);
       return t == null ? e : JSON.parse(t);
@@ -102,6 +123,7 @@ var store = {
     }
   },
   set(n, e) {
+    n = nsKey(n);
     try {
       localStorage.setItem(n, JSON.stringify(e));
     } catch {}
@@ -8642,6 +8664,7 @@ function alertsSave() {
   toast("Saqlandi");
 }
 function pageSettings() {
+  setTimeout(xBotStateLoad, 50);
   let n = state.settings;
   return `<h1 class="page">Sozlamalar</h1>
   <div class="panel" style="max-width:640px"><div class="panel-b" style="display:grid;gap:12px">
@@ -8657,6 +8680,7 @@ function pageSettings() {
    <div><button class="btn primary" data-act="savesettings">Saqlash</button></div>
   </div></div>
   ${themeSettingsHtml()}
+  ${SHOP ? xBotPanel() : ""}
   <div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Xodimlar (login va parol)</h2><span class="spacer"></span><button class="btn sm primary" data-act="addstaff">+ Yangi profil</button></div>
    <div class="tbl-wrap"><table class="t"><thead><tr><th>Ism</th><th>Login</th><th>Roli</th><th></th></tr></thead><tbody>
    ${(n.staff || []).map((e, t) => `<tr><td><b>${esc(e.name)}</b>${e.off ? ' <span class="pill">yopilgan</span>' : ""}</td><td class="num">${esc(e.login || "\u2014")}</td><td>${e.role === "owner" ? "Rahbar" : "Sotuvchi"}</td><td class="r"><button class="btn sm" data-editstaff="${t}">Tahrirlash</button>${e.main ? "" : ` <button class="btn sm ${e.off ? "" : "danger"}" data-staffoff="${t}">${e.off ? "Ochish" : "Yopish"}</button>`}</td></tr>`).join("")}
@@ -9964,7 +9988,8 @@ function showLogin() {
         "Rahbarning login va parolini kiriting. Bu bir marta, internet bilan qilinadi.",
         authFields.login() + authFields.pw(),
         "Ulash",
-        `<button type="button" class="btn sm" data-act="firstsetup" style="justify-self:center">Do'konni birinchi marta sozlayapman</button>`,
+        `<button type="button" class="btn sm" data-act="firstsetup" style="justify-self:center">Do'konni birinchi marta sozlayapman</button>` +
+          `<a class="btn sm" href="?new=1" style="justify-self:center">🆕 O'z do'koningizni oching — 30 kun bepul</a>`,
       ),
     );
   if (authUi.mode === "first")
@@ -10131,7 +10156,11 @@ async function BT() {
         }),
       ),
         store.set("eco.lastLogin", e));
-    (store.set("eco.device", fire.user.uid), (authUi.mode = "login"), startApp());
+    (store.set("eco.device", fire.user.uid), (authUi.mode = "login"));
+    try {
+      localStorage.removeItem("eco.firstSetup");
+    } catch {}
+    startApp();
   } catch (s) {
     n(
       s.code === "timeout" || s.code === "unavailable"
@@ -10265,7 +10294,113 @@ async function xTgAuth() {
       : xTgGate("Bot javob bermadi", "Telegram bot ishlab turganini tekshirib, qayta urinib ko'ring.");
   }
 }
+var xShopInfo = null;
+function xBotPanel() {
+  let left = xShopDaysLeft(),
+    plan = xShopInfo && xShopInfo.plan === "paid" ? "Obuna" : "Bepul sinov";
+  return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Telegram bot va obuna</h2></div><div class="panel-b" style="display:grid;gap:10px">
+  <div><b>${plan}:</b> ${left == null ? "—" : left + " kun qoldi"} <span class="muted">· do'kon manzili: ?d=${esc(SHOP)}</span></div>
+  <div class="muted">O'z botingizni ulang: Telegram'da @BotFather → /newbot → berilgan tokenni shu yerga qo'ying. Mijozlar botda do'koningizni ochadi, buyurtmalar sizga keladi.</div>
+  <div id="xBotState" class="muted">Bot holati tekshirilmoqda…</div>
+  <div style="display:flex;gap:8px"><input id="xBotToken" class="f" type="password" autocomplete="off" placeholder="123456789:AA…"><button class="btn primary" type="button" onclick="xBotSave()">Ulash</button></div>
+  </div></div>`;
+}
+window.xBotSave = async () => {
+  let t = (qsel("#xBotToken").value || "").trim();
+  if (!/^\d{6,}:[A-Za-z0-9_-]{30,}$/.test(t)) return toast("Token noto'g'ri ko'rinishda");
+  try {
+    await fsSetDoc(fsDoc(fire.db, "private", "bot"), { token: t, ts: Date.now() });
+    qsel("#xBotToken").value = "";
+    toast("Bot ulanmoqda — 1 daqiqada tayyor bo'ladi");
+  } catch {
+    toast("Saqlab bo'lmadi — faqat rahbar ulay oladi");
+  }
+};
+function xBotStateLoad() {
+  if (!SHOP || !fire.db) return;
+  fsGetDoc(fsDoc(fire.db, "meta", "botInfo"))
+    .then((d) => {
+      let el = qsel("#xBotState");
+      el && (el.innerHTML = d.exists() && d.data().username ? `✅ Ulangan: <b>@${esc(d.data().username)}</b>` : "Bot hali ulanmagan.");
+    })
+    .catch(() => {});
+}
+async function xShopCheck() {
+  /* Yangi do'kon: karta (nom, muddat) tekshiriladi. false — davom etmaslik. */
+  if (!SHOP) return !0;
+  let d;
+  try {
+    d = await fsGetDoc(rootDoc(fire.db, "shops", SHOP));
+  } catch {
+    return !0;
+  }
+  if (!d.exists()) {
+    showGate(`<div class="lock"><h1>Do'kon topilmadi</h1><div class="muted">«${esc(SHOP)}» manzilida do'kon yo'q.</div>
+      <a class="btn primary" style="margin-top:16px" href="?new=1">🆕 Yangi do'kon ochish</a></div>`);
+    return !1;
+  }
+  xShopInfo = d.data();
+  state.settings.shopName = xShopInfo.name || state.settings.shopName;
+  if (xShopInfo.blocked || num(xShopInfo.activeUntil) < Date.now()) {
+    showGate(`<div class="lock"><h1>${esc(xShopInfo.name || "Do'kon")}</h1>
+      <div class="muted" style="margin:8px 0">${xShopInfo.blocked ? "Do'kon vaqtincha to'xtatilgan." : "Obuna muddati tugagan."} Ma'lumotlaringiz saqlanib turibdi —
+      to'lovdan so'ng hammasi o'z joyida ochiladi.</div>
+      <div class="muted">To'lov uchun: EcoYordamchi administratori bilan bog'laning.</div></div>`);
+    return !1;
+  }
+  return !0;
+}
+function xShopDaysLeft() {
+  return xShopInfo ? Math.max(0, Math.ceil((num(xShopInfo.activeUntil) - Date.now()) / 864e5)) : null;
+}
+function showSignup() {
+  showGate(
+    authForm(
+      "Yangi do'kon ochish",
+      "Birinchi 30 kun bepul. Keyin oylik obuna.",
+      '<label class="l" for="suName">Do\'kon nomi<input id="suName" class="f" maxlength="60" autocomplete="organization"></label>' +
+        '<label class="l" for="suPhone">Telefon<input id="suPhone" class="f" type="tel" inputmode="tel" maxlength="20" placeholder="+998 90 123 45 67" autocomplete="tel"></label>',
+      "Do'konni ochish",
+      `<a class="btn sm" href="?d=main" style="justify-self:center">Bekor qilish</a>`,
+    ),
+  );
+  qsel("#authForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    let err = qsel("#pinErr"),
+      name = (qsel("#suName").value || "").trim(),
+      phone = (qsel("#suPhone").value || "").trim();
+    if (name.length < 2) return void (err.textContent = "Do'kon nomini yozing");
+    if (phone.replace(/\D/g, "").length < 9) return void (err.textContent = "Telefon raqamni to'liq yozing");
+    err.textContent = "Do'kon ochilmoqda\u2026";
+    let ref = rootDoc(fire.db, "signupReq", fire.user.uid);
+    try {
+      await fsSetDoc(ref, { name, phone, ts: Date.now() });
+    } catch {
+      return void (err.textContent = "Ochib bo'lmadi — bu qurilmadan allaqachon so'rov yuborilgan yoki internet yo'q.");
+    }
+    let stop = fsOnSnapshot(ref, (d) => {
+      let r = d.exists() && d.data().result;
+      if (!r) return;
+      stop();
+      if (!r.ok) return void (err.textContent = r.error || "Xatolik");
+      try {
+        localStorage.setItem("eco.shop", r.shop);
+        localStorage.setItem("eco.firstSetup", r.shop);
+      } catch {}
+      location.href = "?d=" + encodeURIComponent(r.shop);
+    });
+    setTimeout(() => {
+      if (/ochilmoqda/.test(err.textContent)) err.textContent = "Server javob bermadi — birozdan keyin qayta urinib ko'ring.";
+    }, 25e3);
+  };
+}
 async function checkDevice() {
+  if (new URLSearchParams(location.search).get("new") === "1") return showSignup();
+  if (!(await xShopCheck())) return;
+  try {
+    if (SHOP && localStorage.getItem("eco.firstSetup") === SHOP && xShopInfo && xShopInfo.ownerDevice === fire.user.uid)
+      return ((authUi.mode = "first"), showLogin());
+  } catch {}
   if (xSaleOnly && xTgInit) return xTgAuth();
   if (store.get("eco.device", null) === fire.user.uid) return startApp();
   showGate('<div class="lock"><h1>Tekshirilmoqda\u2026</h1></div>');
