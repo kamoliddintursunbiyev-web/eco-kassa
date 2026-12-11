@@ -258,11 +258,11 @@ service cloud.firestore {
     // ---------- Qolgan to'plamlar ----------
     // Yangi, nomi yuqorida yozilmagan to'plamlarga faqat rahbar yoza oladi.
     match /{col}/{id} {
-      allow read: if isDevice() && !(col in ['secret','devices','sessions','sessReq','tgUsers','private','imgBackup']);
+      allow read: if isDevice() && !(col in ['secret','devices','sessions','sessReq','tgUsers','private','imgBackup','shops','signupReq','payReq']);
       allow create, update: if isOwner() && !(col in [
         'secret','devices','catalog','orders','sessions','sessReq','meta','products','sales','returns',
         'purchases','suppliers','inventory','expenses','shifts','certs','broadcasts','imgBackup','tgUsers',
-        'clients','payments','stockLog','certUses','private','shops','signupReq']);
+        'clients','payments','stockLog','certUses','private','shops','signupReq','payReq']);
       allow delete: if false;
     }
   
@@ -276,9 +276,19 @@ service cloud.firestore {
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
       allow update, delete: if false;
     }
-    // Do'kon kartasi (nom, muddat) — hamma o'qiydi (do'kon sahifasi uchun), faqat server yozadi.
+    // Obunani uzaytirish so'rovi: faqat shu do'konga ulangan qurilma (muddat tugagandan keyin ham). Server o'qiydi.
+    match /payReq/{shop} {
+      allow read, delete: if false;
+      allow create, update: if request.auth != null
+        && exists(/databases/$(db)/documents/shops/$(shop)/devices/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['ts', 'uid'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.ts is number;
+    }
+    // Do'kon kartasi (nom, muddat): manzilini bilgan o'qiydi, ro'yxatini hech kim ololmaydi. Faqat server yozadi.
+    // Egasining telefoni bu yerda EMAS — shops/{shop}/private/owner da.
     match /shops/{shop} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if false;
 
 

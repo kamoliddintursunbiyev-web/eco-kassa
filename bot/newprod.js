@@ -95,7 +95,7 @@ async function aiRead(buf) {
   const prods = await productsLite();
   const cats = [...new Set(prods.map(p => p.cat).filter(Boolean))].slice(0, 40);
   const examples = prods.map(p => p.name).filter(Boolean).slice(-25);
-  const prompt = `Bu O'zbekistondagi kosmetika va parfyumeriya do'konidagi tovar rasmi.
+  const prompt = `Bu O'zbekistondagi ${new URL(import.meta.url).search ? '' : 'kosmetika va parfyumeriya '}do'konidagi tovar rasmi.
 Faqat JSON qaytar: {"name": "...", "cat": "...", "barcode": "..."}.
 - name: qadoqda yozilgan nom, lotin harflarida, avval brend, keyin mahsulot turi o'zbekcha, oxirida hajmi/og'irligi (masalan: "SABER Keratin shampun 400 ml"). Qadoqda o'qilmasa — bo'sh qoldir.
 - cat: shu toifalardan eng mosi: ${JSON.stringify(cats)}. Hech biri mos kelmasa — qisqa yangi toifa o'zbekcha.

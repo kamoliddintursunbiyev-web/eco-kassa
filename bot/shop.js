@@ -91,6 +91,11 @@ const checkCred = (x, pw) => { if (!x) return false; if (x.hash && x.salt) retur
 async function adminDoc() { const d = await db.doc('meta/botAdmins').get(); return d.exists ? d.data() : {}; }
 async function admins() { return (await adminDoc()).ids || []; }
 async function isAdmin(id) { return (await admins()).includes(id); }
+// Platforma egasi: PLATFORM_ADMINS; bo'sh bo'lsa — asosiy do'kon rahbarlari. Boshqa do'konlar botida hech kim.
+async function isPlatformOwner(id) {
+  const PA = globalThis.__ECO.platformAdmins;
+  return !SHOP_ID && (PA.length ? PA.includes(id) : await isAdmin(id));
+}
 async function removeAdmin(id) {
   const d = await adminDoc(); const ids = (d.ids || []).filter(x => x !== id); const info = { ...(d.info || {}) }; delete info[id];
   await db.doc('meta/botAdmins').set({ ids, info });
@@ -225,10 +230,9 @@ async function onMessage(m) {
   const chat = m.chat.id, from = m.from; if (m.chat.type !== 'private') return;
   const text = (m.text || '').trim();
   // Platforma egasi (asosiy botda): do'konlar ro'yxati, obunani uzaytirish, bloklash
-  const PA = globalThis.__ECO.platformAdmins;   // bo'sh bo'lsa — asosiy do'kon rahbarlari platforma egasi
-  if (!SHOP_ID && /^\/(dokonlar|uzaytir|bloklash|ochish)\b/.test(text) && (PA.length ? PA.includes(from.id) : await isAdmin(from.id))) {
+  if (!SHOP_ID && /^\/(dokonlar|uzaytir|bloklash|ochish)\b/.test(text) && await isPlatformOwner(from.id)) {
     const reply = await globalThis.__ECO.platformCommand(text).catch(e => 'Xato: ' + e.message);
-    if (reply) return send(chat, reply);
+    if (reply) return send(chat, reply, /^\/dokonlar\b/.test(text) ? await globalThis.__ECO.shopsKeyboard() : undefined);
   }
   let u = await userState(from.id);
 
@@ -932,6 +936,14 @@ setInterval(async () => {
 async function onCallback(q) {
   const d = String(q.data || '');
   if (d.startsWith('ord:')) return ORD.onCallback(q);
+  if (d.startsWith('pf:')) {
+    if (!(await isPlatformOwner(q.from.id))) return tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Bu faqat platforma egasi uchun', show_alert: true });
+    const r = await globalThis.__ECO.platformCallback(d).catch(e => ({ text: 'Xato: ' + esc(e.message) }));
+    await tg('answerCallbackQuery', { callback_query_id: q.id });
+    if (r && q.message) await tg('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, text: r.text,
+      parse_mode: 'HTML', reply_markup: r.kb, link_preview_options: { is_disabled: true } });
+    return;
+  }
   if (!/^(np|ex):/.test(d)) return tg('answerCallbackQuery', { callback_query_id: q.id });
   if (!(await isAdmin(q.from.id))) return tg('answerCallbackQuery', { callback_query_id: q.id, text: "Bu faqat rahbar uchun", show_alert: true });
   return d.startsWith('ex:') ? exCallback(q) : npCallback(q);
@@ -977,6 +989,7 @@ async function setupMenus() {
       { command: 'hisobot', description: 'Bugungi hisobot' }, { command: 'ovoz', description: 'Ovozli hisobot' }, { command: 'hafta', description: 'Haftalik hisobot' },
       { command: 'ombor', description: 'Ombor holati' }, { command: 'qarzdorlar', description: 'Qarzlar' },
       { command: 'zaxira', description: "To'liq zaxira fayli" }, { command: 'rahbarlar', description: 'Ulangan rahbarlar' },
+      ...(await isPlatformOwner(id) ? [{ command: 'dokonlar', description: "Sotilgan do'konlar va obuna" }] : []),
       { command: 'chiqish', description: 'Rahbar rejimidan chiqish' }, { command: 'start', description: 'Bosh menyu' }] });
   }
 }

@@ -32,16 +32,92 @@ export function extendUntil(activeUntil, months, now = Date.now()) {
 
 export const daysLeft = (activeUntil, now = Date.now()) => Math.max(0, Math.ceil(((Number(activeUntil) || 0) - now) / DAY));
 
+const dateUz = ts => new Date(ts).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' });
+export const SITE_URL = 'https://kamoliddintursunbiyev-web.github.io/eco-kassa/sayt/';
+const phoneOf = async (root, id, card) => card.phone
+  || ((await root.doc(`shops/${id}/private/owner`).get()).data() || {}).phone || '';
+const stateOf = x => (x.blocked ? '⛔ to\'xtatilgan' : daysLeft(x.activeUntil) ? `${daysLeft(x.activeUntil)} kun qoldi` : '🔴 muddati tugagan');
+
+/** Eslatma bosqichi: 'soon' — 3 kun va undan kam qoldi, 'over' — tugadi, '' — hali erta yoki to'xtatilgan. */
+export function remindStage(card, now = Date.now()) {
+  if (!card || card.blocked || !card.activeUntil) return '';
+  const left = daysLeft(card.activeUntil, now);
+  return left <= 0 ? 'over' : left <= 3 ? 'soon' : '';
+}
+
+/** Do'konlar ro'yxati tugmalari: har biri do'kon kartasini ochadi. */
+export async function shopsKeyboard(root) {
+  const snap = await root.collection('shops').get();
+  if (snap.empty) return undefined;
+  return { inline_keyboard: snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.activeUntil || 0) - (b.activeUntil || 0)).slice(0, 90)
+    .map(x => [{ text: `${x.plan === 'paid' ? '💳' : '🆓'} ${x.name} · ${stateOf(x)}`, callback_data: `pf:card:${x.id}` }]) };
+}
+
+/** Bitta do'kon kartasi: holati va uzaytirish/to'xtatish tugmalari. */
+export async function shopCard(root, id, note = '') {
+  const d = await root.doc(`shops/${id}`).get();
+  if (!d.exists) return { text: "Do'kon topilmadi." };
+  const x = d.data();
+  return {
+    text: `${note ? note + '\n\n' : ''}🏪 <b>${esc(x.name)}</b>\nTelefon: ${esc(await phoneOf(root, id, x)) || '—'}\n` +
+      `Holati: ${x.plan === 'paid' ? 'pullik obuna' : 'bepul sinov'}, ${stateOf(x)}` +
+      `${x.activeUntil ? ` (${dateUz(x.activeUntil)} gacha)` : ''}\nKassa manzili: ?d=${id}\n\n` +
+      "To'lovni olgach, necha oyga uzaytirishni tanlang:",
+    kb: { inline_keyboard: [
+      [1, 3, 6, 12].map(m => ({ text: `${m} oy`, callback_data: `pf:ask:${id}:${m}` })),
+      [x.blocked ? { text: '✅ Qayta ochish', callback_data: `pf:on:${id}` } : { text: "⛔ To'xtatish", callback_data: `pf:off:${id}` },
+        { text: "⬅️ Ro'yxat", callback_data: 'pf:list' }],
+    ] },
+  };
+}
+
+/** Tugmalar: pf:list | pf:card:<id> | pf:ask:<id>:<oy> | pf:go:<id>:<oy>:<eski muddat> | pf:off|on:<id>.
+    Qaytaradi: { text, kb, extended?: {id, name, until} }. Ikki marta bosilsa ham bir marta uzaytiriladi. */
+export async function platformCallback(root, data) {
+  const [, act, id, arg, was] = String(data || '').split(':');
+  if (act === 'list') return { text: await platformCommand(root, '/dokonlar'), kb: await shopsKeyboard(root) };
+  if (!/^[a-z0-9-]{1,40}$/.test(id || '')) return null;
+  if (act === 'card') return shopCard(root, id);
+  const ref = root.doc(`shops/${id}`);
+  if (act === 'off' || act === 'on') {
+    if (!(await ref.get()).exists) return { text: "Do'kon topilmadi." };
+    await ref.update({ blocked: act === 'off' });
+    return shopCard(root, id, act === 'off' ? "⛔ To'xtatildi. Ma'lumotlari saqlanib turadi." : '✅ Qayta ochildi.');
+  }
+  const months = Number(arg);
+  if (![1, 3, 6, 12].includes(months)) return null;
+  if (act === 'ask') {
+    const d = await ref.get(); if (!d.exists) return { text: "Do'kon topilmadi." };
+    const x = d.data(), from = Number(x.activeUntil) || 0;
+    return { text: `<b>${esc(x.name)}</b>\n${months} oyga uzaytiriladi: ${dateUz(extendUntil(from, months))} gacha.\n\nTo'lovni oldingizmi?`,
+      kb: { inline_keyboard: [[{ text: `✅ Ha, ${months} oyga uzaytirish`, callback_data: `pf:go:${id}:${months}:${from.toString(36)}` }],
+        [{ text: "Yo'q, orqaga", callback_data: `pf:card:${id}` }]] } };
+  }
+  if (act !== 'go') return null;
+  const done = await root.runTransaction(async t => {
+    const d = await t.get(ref); if (!d.exists) return null;
+    const x = d.data(); if ((Number(x.activeUntil) || 0).toString(36) !== was) return null;
+    const until = extendUntil(x.activeUntil, months);
+    t.update(ref, { activeUntil: until, plan: 'paid', blocked: false, paidAt: Date.now() });
+    return { id, name: x.name, until };
+  });
+  if (!done) return shopCard(root, id, 'ℹ️ Bu tugma allaqachon ishlatilgan. Hozirgi holat:');
+  return { ...(await shopCard(root, id, `✅ ${months} oyga uzaytirildi.`)), extended: done };
+}
+
 /** Platforma egasi buyruqlari (asosiy botda): /dokonlar, /uzaytir <id> <oy>, /bloklash <id>, /ochish <id>. */
 export async function platformCommand(root, text) {
   const [cmd, id, arg] = String(text || '').trim().split(/\s+/);
   if (cmd === '/dokonlar') {
     const snap = await root.collection('shops').get();
-    if (snap.empty) return "Hali boshqa do'konlar yo'q.";
-    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.activeUntil || 0) - (b.activeUntil || 0));
+    const invite = `\n\n➕ Yangi odamga shu havolani yuboring, do'konini o'zi ochadi:\n${SITE_URL}`;
+    if (snap.empty) return "Hali boshqa do'konlar yo'q." + invite;
+    const rows = (await Promise.all(snap.docs.map(async d => ({ id: d.id, ...d.data(), phone: await phoneOf(root, d.id, d.data()) }))))
+      .sort((a, b) => (a.activeUntil || 0) - (b.activeUntil || 0));
     return "🏪 <b>Do'konlar</b>\n" + rows.map(x => `• <b>${esc(x.name)}</b> (${x.id}) — ${x.blocked ? '⛔ bloklangan' : daysLeft(x.activeUntil) + ' kun'}` +
       ` · ${x.plan === 'paid' ? 'obuna' : 'sinov'} · ${esc(x.phone || '')}`).join('\n') +
-      '\n\nUzaytirish: /uzaytir <id> <oy>\nBloklash: /bloklash <id> · Ochish: /ochish <id>';
+      '\n\nUzaytirish yoki to\'xtatish uchun do\'konni tanlang 👇' + invite;
   }
   if (!['/uzaytir', '/bloklash', '/ochish'].includes(cmd)) return null;
   if (!id) return 'Do\'kon id sini yozing. Ro\'yxat: /dokonlar';

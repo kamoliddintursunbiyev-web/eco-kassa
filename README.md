@@ -55,6 +55,15 @@ Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi ve
   `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` (Madina ovozi), ixtiyoriy `TTS_VOICE`, `TTS_MODEL`, `GEMINI_API_KEY`.
 - **Qarz eslatmasi** (Sozlamalar → «Qarz eslatmasi», odatda o'chiq): botdagi qarzdor mijozlarga har N kunda eslatma.
 
+## Boshqa do'konlarga sotish
+
+1. Yangi odamga rasmiy sayt havolasini yuboring (`sayt/`): «Do'konni ochish» → nom, telefon → o'z login/paroli. 30 kun bepul.
+2. Har do'konning ma'lumoti alohida: `shops/<id>/...` (tovar, ombor, mijoz, qarz, xodim, hisobot, bot). Bir do'kon boshqasinikini ko'rmaydi.
+3. Asosiy botda `/dokonlar`: do'konni tanlab, to'lovdan keyin 1/3/6/12 oyga uzaytirasiz yoki to'xtatasiz.
+4. Muddat tugashiga 3 kun qolganda va tugaganda platforma egasiga va do'kon rahbariga xabar boradi; do'kon egasi kassada
+   «Obunani uzaytirish»ni bossa, so'rov (`payReq/<id>`) platforma egasiga tugmalar bilan keladi.
+5. Egasining telefoni `shops/<id>/private/owner` da (yopiq); ochiq kartada faqat nom, muddat va reja turadi.
+
 ## Telegram do'kon (Mini App)
 
 - Katalog kassadagi tovarlardan avtomatik (`catalog`): rasm, narx, mavjudlik. «Telegram'da ko'rsatmaslik» belgisi bo'lgan tovar chiqmaydi.

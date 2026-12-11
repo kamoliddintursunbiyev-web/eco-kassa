@@ -33,6 +33,8 @@ var SHOP = (() => {
     return "";
   }
 })();
+var DEF_SHOP = SHOP ? "Do'kon" : "Eco Aroma",
+  SHOP_KIND = SHOP ? "" : "kosmetika "; /* AI maslahatlari uchun */
 var rootDoc = ct,
   rootCollection = ai;
 fsDoc = (db, ...p) => (SHOP && db && db.type === "firestore" ? ct(db, "shops", SHOP, ...p) : ct(db, ...p));
@@ -50,7 +52,7 @@ var state = {
     payments: [],
     purchases: [],
     settings: {
-      shopName: "Eco Aroma",
+      shopName: DEF_SHOP,
       staff: [],
       phone: "",
       footer: "Xaridingiz uchun rahmat!",
@@ -732,7 +734,7 @@ document.addEventListener(
   !0,
 );
 function renderHeader() {
-  ((qsel("#shopName").textContent = state.settings.shopName || "Eco Aroma"),
+  ((qsel("#shopName").textContent = state.settings.shopName || DEF_SHOP),
     (qsel("#whoName").textContent = state.seller || "\u2014"),
     (qsel("#whoRole").textContent = isOwner() ? "Rahbar" : "Sotuvchi"),
     document.querySelectorAll("#tabs [data-owner]").forEach((n) => {
@@ -742,9 +744,10 @@ function renderHeader() {
       n.hidden = !isOwner();
     }),
     qsel("#mShop") &&
-      ((qsel("#mShop").textContent = state.settings.shopName || "Eco Aroma"),
+      ((qsel("#mShop").textContent = state.settings.shopName || DEF_SHOP),
       (qsel("#mWho").textContent = state.seller || "")),
-    xPermUI());
+    xPermUI(),
+    xSubBanner());
 }
 function shrinkImage(n, e = 320) {
   return new Promise((t, i) => {
@@ -3725,7 +3728,7 @@ function xAutoPanel() {
         return x && x.name === t.name;
       }).length,
     offers = cl.filter((c) => xOffer(c)).length,
-    shop = st.shopName || "Eco Aroma",
+    shop = st.shopName || DEF_SHOP,
     blk = (
       k,
       o,
@@ -3744,7 +3747,7 @@ function xAutoPanel() {
   return `<div class="two" style="margin-bottom:14px">
  <div class="panel"><div class="panel-h"><h2>\u{1F916} Avtomatik xabarlar (Telegram bot)</h2></div><div class="panel-b" style="display:grid;gap:4px">
   <div class="muted" style="font-size:13px">Bot har kuni soat 11:00 da tekshiradi va mos mijozlarga o'zi yozadi. Chegirma kassada mijoz tanlanganda o'zi qo'shiladi va bir marta ishlatiladi. Hozir amaldagi shaxsiy takliflar: <b>${offers}</b> ta.</div>
-  ${blk("refill", rf, "\u{1F9F4} «Mahsulotingiz tugayapti» eslatmasi", "Xarid qilganiga shuncha kun bo'lgan va o'shandan beri kelmagan mijozga yuboriladi.", `\u{1F33F} Malika, salom!\n${num(rf.days)} kun oldin ${shop}dan Keratin shampun olgan edingiz. Tugab qolayotgan bo'lsa — vaqtida to'ldirib qo'ying \u{1F60A}${num(rf.pct) ? `\n\u{1F381} Siz uchun ${num(rf.pct)}% chegirma — ${num(rf.valid)} kun amal qiladi.` : ""}`)}
+  ${blk("refill", rf, "\u{1F9F4} «Mahsulotingiz tugayapti» eslatmasi", "Xarid qilganiga shuncha kun bo'lgan va o'shandan beri kelmagan mijozga yuboriladi.", `\u{1F33F} Malika, salom!\n${num(rf.days)} kun oldin ${shop}dan Yashil choy olgan edingiz. Tugab qolayotgan bo'lsa — vaqtida to'ldirib qo'ying \u{1F60A}${num(rf.pct) ? `\n\u{1F381} Siz uchun ${num(rf.pct)}% chegirma — ${num(rf.valid)} kun amal qiladi.` : ""}`)}
   ${blk("winback", wb, "\u{1F338} «Sizni sog'indik» xabari", "Shuncha kundan beri kelmagan mijozga bir marta yuboriladi.", `\u{1F338} Malika, sizni sog'indik!\nAnchadan beri ${shop}ga kelmadingiz. Yangi mahsulotlar keldi \u{1F33F}${num(wb.pct) ? `\n\u{1F381} Siz uchun ${num(wb.pct)}% chegirma — ${num(wb.valid)} kun amal qiladi.` : ""}`)}
  </div></div>
  <div class="panel"><div class="panel-h"><h2>\u{1F3C5} Mijoz darajalari</h2></div><div class="panel-b" style="display:grid;gap:8px">
@@ -5008,7 +5011,7 @@ function xOrdGroups() {
     .sort((a, b) => !a.sid - !b.sid || a.name.localeCompare(b.name));
 }
 function xOrdText(gp) {
-  let shop = (state.settings || {}).shopName || "Eco Aroma",
+  let shop = (state.settings || {}).shopName || DEF_SHOP,
     l = gp.ps.map((p) => [p, num(state._ol[p.id] ?? xOrdNeed(p))]).filter((x) => x[1] > 0);
   return `Assalomu alaykum! ${shop} do'koni uchun buyurtma:\n\n${l.map(([p, n], i) => `${i + 1}. ${p.name} — ${n} dona`).join("\n")}\n\nJami: ${l.length} xil tovar. Rahmat!`;
 }
@@ -5765,7 +5768,7 @@ async function xCertDo(btn) {
 function xCertPrint(id) {
   let c = (state.certs || {})[id];
   if (!c) return;
-  let shop = (state.settings || {}).shopName || "Eco Aroma",
+  let shop = (state.settings || {}).shopName || DEF_SHOP,
     logo = (state.settings || {}).theme && state.settings.theme.logo;
   xPrintHtml(`<style>@page{size:100mm 65mm;margin:0}body{margin:0;font-family:Arial,sans-serif}.c{width:100mm;height:65mm;box-sizing:border-box;padding:5mm 6mm;border:1.5mm solid #2f6b4f;display:flex;flex-direction:column;justify-content:space-between}.t{font-size:13pt;font-weight:700;color:#2f6b4f}.a{font-size:24pt;font-weight:800}.s{font-size:9pt;color:#444}.b{height:13mm}</style>
  <div class="c"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(shop)}</div><div class="s">SOVG'A SERTIFIKATI</div></div>${logo ? `<img src="${logo}" style="height:14mm">` : ""}</div>
@@ -6324,7 +6327,7 @@ async function xMakeCert() {
       ["sign", "verify"],
     ),
     spki = [...new Uint8Array(await crypto.subtle.exportKey("spki", kp.publicKey))],
-    shop = ((state.settings || {}).shopName || "Eco Aroma").slice(0, 60),
+    shop = ((state.settings || {}).shopName || DEF_SHOP).slice(0, 60),
     name = D.seq(
       D.set(D.seq(D.oid("2.5.4.3"), D.utf8("Eco Kassa"))),
       D.set(D.seq(D.oid("2.5.4.10"), D.utf8(shop))),
@@ -6886,7 +6889,7 @@ function xMarketPage() {
   <div class="panel"><div class="panel-h"><h2>\u{1F4E3} Mijozlarga xabar (Telegram bot)</h2></div><div class="panel-b" style="display:grid;gap:8px">
    <div class="muted" style="font-size:13px">Botda ro'yxatdan o'tgan mijozlar: <b>${tgN}</b> ta</div>
    <label class="l" for="bcTo">Kimga<select id="bcTo" class="f"><option value="all">Botdagi hamma mijozlar</option><option value="lost" ${state._bcTo === "lost" ? "selected" : ""}>Uzoq kelmaganlar (${L.list.filter((x) => x.c.tgId).length} ta)</option><option value="bday">Tug'ilgan kuni shu hafta (${bd.filter((x) => x.c.tgId).length} ta)</option><option value="debt">Qarzi borlar (${Object.values(state.clients || {}).filter((c) => c.tgId && num(c.debt) > 0).length} ta)</option></select></label>
-   <label class="l" for="bcText">Xabar matni<textarea id="bcText" class="f" style="min-height:110px" placeholder="Masalan: Assalomu alaykum! Eco Aroma'ga yangi kremlar keldi. Juma kuni hamma tovarlarga 10% chegirma \u{1F33F}">${esc(state._bcText || "")}</textarea></label>
+   <label class="l" for="bcText">Xabar matni<textarea id="bcText" class="f" style="min-height:110px" placeholder="Masalan: Assalomu alaykum! Do'konimizga yangi tovarlar keldi. Juma kuni hamma tovarlarga 10% chegirma \u{1F33F}">${esc(state._bcText || "")}</textarea></label>
    <div><button class="btn primary" data-x="bcsend">\u{1F4E4} Yuborish</button></div>
    ${bc.length ? `<div class="tbl-wrap"><table class="t"><tbody>${bc.map((b) => `<tr><td class="num">${fmtDateTime(b.ts)}</td><td style="font-size:13px">${esc(String(b.text || "").slice(0, 60))}…</td><td class="r">${b.status === "done" ? `<span class="pill ok">${num(b.sent)} ta yetdi</span>` : b.status === "sending" ? '<span class="pill low">yuborilmoqda</span>' : '<span class="pill">navbatda</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
   </div></div>
@@ -7255,7 +7258,7 @@ function xAiData() {
     },
     out = [];
   out.push(
-    `Do'kon: ${(state.settings || {}).shopName || "Eco Aroma"} (kosmetika). Bugun: ${day(now)}, ${["yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"][tz(now).getUTCDay()]}. Pul: so'm.`,
+    `Do'kon: ${(state.settings || {}).shopName || DEF_SHOP}${SHOP ? "" : " (kosmetika)"}. Bugun: ${day(now)}, ${["yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"][tz(now).getUTCDay()]}. Pul: so'm.`,
   );
   out.push(
     `\nDAVRLAR:\nOxirgi 7 kun: ${per(7, 0)}\nUndan oldingi 7 kun: ${per(14, 7)}\nOxirgi 30 kun: ${per(30, 0)}\nUndan oldingi 30 kun: ${per(60, 30)}`,
@@ -7493,7 +7496,7 @@ async function xAicAsk(qs) {
           },
         );
       });
-    let sys = `Sen "${(state.settings || {}).shopName || "Eco Aroma"}" kosmetika do'konining tajribali savdo tahlilchisisan. Do'kon egasiga yordam berasan.
+    let sys = `Sen "${(state.settings || {}).shopName || DEF_SHOP}" ${SHOP_KIND}do'konining tajribali savdo tahlilchisisan. Do'kon egasiga yordam berasan.
 QOIDALAR:
 - Faqat o'zbek tilida (lotin yozuvida), oddiy va tushunarli so'zlar bilan yoz. Egasi ko'p o'qishni yoqtirmaydi: javob QISQA bo'lsin — 3–8 qator.
 - Eng muhim xulosani birinchi qatorda ayt. Keyin aniq tavsiya: nima qilish, qaysi tovar, nechta, qancha so'm.
@@ -7858,7 +7861,7 @@ document.addEventListener(
     else if (a === "lostmsg") {
       state._bcTo = "lost";
       state._bcText =
-        "Assalomu alaykum! Sizni Eco Aroma'da sog'indik \u{1F33F} Yangi tovarlar keldi — kirib keting, sizni kutib qolamiz!";
+        `Assalomu alaykum! Sizni ${state.settings.shopName || DEF_SHOP}'da sog'indik \u{1F33F} Yangi tovarlar keldi — kirib keting, sizni kutib qolamiz!`;
       render();
       setTimeout(() => {
         let e = qsel("#bcText");
@@ -8970,7 +8973,7 @@ function receiptText(n) {
       return " ".repeat(l) + c;
     },
     o = [
-      s((i.shopName || "Eco Aroma").toUpperCase()),
+      s((i.shopName || DEF_SHOP).toUpperCase()),
       r("Chek \u2116:", n.no),
       r("Kassa:", n.seller || ""),
       r("Vaqt:", fmtDateTime(n.ts)),
@@ -9651,7 +9654,7 @@ document.addEventListener("click", async (n) => {
   } else if (i === "savesettings") {
     if (!isOwner()) return;
     (await dbUpdate("meta", "settings", {
-      shopName: qsel("#setName").value.trim() || "Eco Aroma",
+      shopName: qsel("#setName").value.trim() || DEF_SHOP,
       phone: qsel("#setPhone").value.trim(),
       footer: qsel("#setFooter").value.trim(),
       paper: qsel("#setPaper").value,
@@ -10006,7 +10009,7 @@ function showLogin() {
     );
   showGate(
     authForm(
-      state.settings.shopName || "Eco Aroma",
+      state.settings.shopName || DEF_SHOP,
       "Tizimga kirish",
       authFields.login(store.get("eco.lastLogin", "")) + authFields.pw(),
       "Kirish",
@@ -10299,11 +10302,37 @@ async function xTgAuth() {
   }
 }
 var xShopInfo = null;
+var xPayBtn = () => `<button class="btn primary" type="button" onclick="xPayAsk(this)">Obunani uzaytirish</button>`;
+window.xPayAsk = async (b) => {
+  b.disabled = !0;
+  try {
+    await fsSetDoc(rootDoc(fire.db, "payReq", SHOP), { ts: Date.now(), uid: fire.user.uid });
+    b.textContent = "So'rov yuborildi";
+    toast("So'rov yuborildi. Ro'yxatdagi telefoningizga bog'lanamiz.");
+  } catch {
+    b.disabled = !1;
+    toast("Yuborib bo'lmadi. Internetni tekshiring yoki avval kassaga ulangan qurilmadan bosing.");
+  }
+};
+/* Muddat tugashiga 7 kun qolganda rahbarga yuqorida eslatma chiqadi. */
+function xSubBanner() {
+  let left = SHOP ? xShopDaysLeft() : null,
+    show = left != null && left <= 7 && isOwner() && !state.gate,
+    el = qsel("#xSub");
+  if (!show) return void (el && el.remove());
+  if (el) return;
+  el = document.createElement("div");
+  el.id = "xSub";
+  el.className = "subbar";
+  el.innerHTML = `<span>${xShopInfo.plan === "paid" ? "Obuna" : "Bepul sinov"} muddati ${left} kundan keyin tugaydi.</span>${xPayBtn()}`;
+  document.body.prepend(el);
+}
 function xBotPanel() {
   let left = xShopDaysLeft(),
     plan = xShopInfo && xShopInfo.plan === "paid" ? "Obuna" : "Bepul sinov";
   return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Telegram bot va obuna</h2></div><div class="panel-b" style="display:grid;gap:10px">
   <div><b>${plan}:</b> ${left == null ? "—" : left + " kun qoldi"} <span class="muted">· do'kon manzili: ?d=${esc(SHOP)}</span></div>
+  <div>${xPayBtn()}</div>
   <div class="muted">O'z botingizni ulang: Telegram'da @BotFather → /newbot → berilgan tokenni shu yerga qo'ying. Mijozlar botda do'koningizni ochadi, buyurtmalar sizga keladi.</div>
   <div id="xBotState" class="muted">Bot holati tekshirilmoqda…</div>
   <div style="display:flex;gap:8px"><input id="xBotToken" class="f" type="password" autocomplete="off" placeholder="123456789:AA…"><button class="btn primary" type="button" onclick="xBotSave()">Ulash</button></div>
@@ -10344,12 +10373,18 @@ async function xShopCheck() {
     return !1;
   }
   xShopInfo = d.data();
+  document.title = (xShopInfo.name || "Do'kon") + " · Eco Kassa";
   state.settings.shopName = xShopInfo.name || state.settings.shopName;
   if (xShopInfo.blocked || num(xShopInfo.activeUntil) < Date.now()) {
     showGate(`<div class="lock"><h1>${esc(xShopInfo.name || "Do'kon")}</h1>
       <div class="muted" style="margin:8px 0">${xShopInfo.blocked ? "Do'kon vaqtincha to'xtatilgan." : "Obuna muddati tugagan."} Ma'lumotlaringiz saqlanib turibdi —
       to'lovdan so'ng hammasi o'z joyida ochiladi.</div>
-      <div class="muted">To'lov uchun: EcoYordamchi administratori bilan bog'laning.</div></div>`);
+      <div style="margin-top:16px">${xPayBtn()}</div>
+      <div class="muted" style="margin-top:8px">So'rovdan keyin ro'yxatdagi telefoningizga bog'lanamiz. To'lov qabul qilingach, shu oyna o'zi ochiladi.</div></div>`);
+    let off = fsOnSnapshot(rootDoc(fire.db, "shops", SHOP), (s) => {
+      let x = s.exists() && s.data();
+      x && !x.blocked && num(x.activeUntil) > Date.now() && (off && off(), location.reload());
+    }, () => {});
     return !1;
   }
   return !0;

@@ -13,7 +13,7 @@ function __docSnap(path){let v=__get(path);let id=__P(path).pop();return{id,exis
 function __colSnap(col){let o=__D[col]||{};let docs=Object.keys(o).map(id=>({id,data:()=>JSON.parse(JSON.stringify(o[id])),exists:()=>true,ref:{path:col+"/"+id,id}}));return{docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f),docChanges:()=>docs.map(d=>({type:"added",doc:d})),metadata:{fromCache:false,hasPendingWrites:false}}}
 function __set(path,val,merge){let p=__P(path),o=__D;for(let i=0;i<p.length-1;i++){o[p[i]]=o[p[i]]||{};o=o[p[i]]}let k=p[p.length-1];o[k]=merge?Object.assign(o[k]||{},val):val}
 window.__writes=[];
-function Yc(c){return{c}} function _y(a,o){return{db:1}} function Oy(o){return{}} function Vy(){return{}}
+function Yc(c){return{c}} function _y(a,o){return{db:1,type:"firestore"}} function Oy(o){return{}} function Vy(){return{}}
 function Sl(){return{currentUser:{uid:"u1",isAnonymous:true}}} function El(a,cb){setTimeout(()=>cb({uid:"u1",isAnonymous:true,email:""}),10);return()=>{}} function Il(){return Promise.resolve({user:{uid:"u1"}})}
 function ct(db,...parts){parts=parts.flatMap(x=>String(x).split("/"));if(parts.length%2===1)parts.push(Math.random().toString(36).slice(2,10));return{type:"doc",path:parts.join("/"),id:parts[parts.length-1]}}
 function ai(db,...parts){return{type:"col",path:parts.join("/")}} function As(r){return r} function Ss(){return{}} function Ry(){return{}} function Py(){return{}} function Ly(n){return n}

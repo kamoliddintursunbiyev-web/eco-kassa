@@ -7,7 +7,7 @@
 // Ishlatish: node tools/rules.mjs  (build.mjs ham chaqiradi)
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const base = readFileSync(new URL('../firestore.base.rules', import.meta.url), 'utf8');
+const base = readFileSync(new URL('../firestore.base.rules', import.meta.url), 'utf8').replace(/\r\n/g, '\n');   // Windows'da git CRLF beradi
 const open = base.indexOf('match /databases/{db}/documents {');
 const start = open + 'match /databases/{db}/documents {'.length;
 const end = base.lastIndexOf('}', base.lastIndexOf('}') - 1);
@@ -33,7 +33,10 @@ const indent = t => t.split('\n').map(l => (l.trim() ? '  ' + l : l)).join('\n')
 
 let rootBody = must(body, "'clients','payments','stockLog','certUses','private']);").replace(
   "'clients','payments','stockLog','certUses','private']);",
-  "'clients','payments','stockLog','certUses','private','shops','signupReq']);");
+  "'clients','payments','stockLog','certUses','private','shops','signupReq','payReq']);");
+// Boshqa do'konlarning kartasi va so'rovlarini asosiy do'kon qurilmalari ham o'qiy olmaydi.
+rootBody = must(rootBody, "'tgUsers','private','imgBackup']);").replace(
+  "'tgUsers','private','imgBackup']);", "'tgUsers','private','imgBackup','shops','signupReq','payReq']);");
 
 const out = `${base.slice(0, start)}${rootBody}
     // ================= Ko'p do'konli platforma =================
@@ -46,9 +49,19 @@ const out = `${base.slice(0, start)}${rootBody}
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
       allow update, delete: if false;
     }
-    // Do'kon kartasi (nom, muddat) — hamma o'qiydi (do'kon sahifasi uchun), faqat server yozadi.
+    // Obunani uzaytirish so'rovi: faqat shu do'konga ulangan qurilma (muddat tugagandan keyin ham). Server o'qiydi.
+    match /payReq/{shop} {
+      allow read, delete: if false;
+      allow create, update: if request.auth != null
+        && exists(/databases/$(db)/documents/shops/$(shop)/devices/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['ts', 'uid'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.ts is number;
+    }
+    // Do'kon kartasi (nom, muddat): manzilini bilgan o'qiydi, ro'yxatini hech kim ololmaydi. Faqat server yozadi.
+    // Egasining telefoni bu yerda EMAS — shops/{shop}/private/owner da.
     match /shops/{shop} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow write: if false;
 ${indent(shop)}
     }

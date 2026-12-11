@@ -534,3 +534,6 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 :root:not(.theme-custom) .btn.primary{background:linear-gradient(135deg,var(--accent),#7a5cf5);border-color:transparent;color:#fff}
 :root:not(.theme-custom) .btn.primary:disabled{opacity:.5}
 .side .modebtn{background:rgba(255,255,255,.08);color:inherit;border-color:rgba(255,255,255,.15);margin-bottom:8px}
+
+.subbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 16px;background:#ffd23f;color:#1b1a10;font-weight:600}
+@media print{.subbar{display:none}}

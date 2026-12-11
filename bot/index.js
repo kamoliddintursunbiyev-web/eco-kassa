@@ -5,7 +5,7 @@
 // Muhit: BOT_TOKEN, FIREBASE_SA, SHOP_URL, KASSA_URL (ixtiyoriy), PLATFORM_ADMINS (to'lovni uzaytiruvchi Telegram ID'lar).
 import admin from 'firebase-admin';
 import { randomBytes } from 'node:crypto';
-import { scoped, slug, validateSignup, platformCommand } from './platform.js';
+import { scoped, slug, validateSignup, platformCommand, platformCallback, shopsKeyboard, shopCard, remindStage, daysLeft } from './platform.js';
 
 const SA = (process.env.FIREBASE_SA || '').trim();
 const MAIN_TOKEN = ((process.env.BOT_TOKEN || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
@@ -18,6 +18,11 @@ const KASSA_URL = process.env.KASSA_URL || 'https://kamoliddintursunbiyev-web.gi
 import { TRIAL_DAYS, DAY } from './platform.js';
 const withShop = (url, id) => { const u = new URL(url); if (id) u.searchParams.set('d', id); return u.href; };
 globalThis.__ECO = { admin, root, shops: new Map(), platformCommand: text => platformCommand(root, text),
+  shopsKeyboard: () => shopsKeyboard(root), platformCallback: async data => {
+    const r = await platformCallback(root, data);
+    if (r && r.extended) notifyShop(r.extended.id, `✅ Obunangiz uzaytirildi: ${day(r.extended.until)} gacha. Rahmat!`).catch(e => console.error('obuna xabari', e.message));
+    return r;
+  },
   platformAdmins: String(process.env.PLATFORM_ADMINS || '').split(/[,\s]+/).filter(Boolean).map(Number) };
 
 // Do'kon kartasi (nomi, blok, obuna muddati) — ishlab turgan nusxaga ham darhol yetadi.
@@ -65,24 +70,70 @@ async function handleSignup(doc) {
   while ((await root.doc(`shops/${id}`).get()).exists) id = `${slug(r.name)}-${randomBytes(2).toString('hex')}`;
   const batch = root.batch();
   batch.set(root.doc(`shops/${id}`), {
-    name: String(r.name).trim(), phone: String(r.phone).trim(), created: now,
+    name: String(r.name).trim(), created: now,
     activeUntil: now + TRIAL_DAYS * DAY, plan: 'trial', ownerDevice: uid,
   });
+  // Telefon kartada emas: kartani do'kon manzilini bilgan har kim o'qiy oladi.
+  batch.set(root.doc(`shops/${id}/private/owner`), { phone: String(r.phone).trim(), ts: now });
   batch.set(doc.ref, { result: { ok: true, shop: id } }, { merge: true });
   await batch.commit();
   recent.push(now); signupTimes.set(uid, recent);
   console.log(`Yangi do'kon ochildi: ${id} (${r.name})`);
-  notifyPlatform(`🆕 Yangi do'kon: <b>${String(r.name).replace(/[<>&]/g, '')}</b> (${id})\nTelefon: ${String(r.phone).replace(/[<>&]/g, '')}\nBepul muddat: ${TRIAL_DAYS} kun`);
+  notifyPlatform(`🆕 Yangi do'kon: <b>${String(r.name).replace(/[<>&]/g, '')}</b> (${id})\nTelefon: ${String(r.phone).replace(/[<>&]/g, '')}\nBepul muddat: ${TRIAL_DAYS} kun`,
+    { inline_keyboard: [[{ text: "🏪 Do'konni ochish", callback_data: `pf:card:${id}` }]] });
 }
 
 // Platforma egasiga xabar (asosiy bot orqali)
-async function notifyPlatform(text) {
+const day = ts => new Date(ts).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' });
+async function tgSend(token, chat_id, text, reply_markup) {
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id, text, parse_mode: 'HTML', reply_markup }) }).catch(() => {});
+}
+// Do'kon rahbarlariga o'z boti orqali (bot ulangan bo'lsa)
+async function notifyShop(id, text) {
+  const cfg = globalThis.__ECO.shops.get(id); if (!cfg || !cfg.token) return;
+  const ids = ((await root.doc(`shops/${id}/meta/botAdmins`).get()).data() || {}).ids || [];
+  for (const chat of ids) await tgSend(cfg.token, chat, text);
+}
+
+// ---------- Obuna: uzaytirish so'rovi va eslatmalar ----------
+const platformNote = id => root.doc(`shops/${id}/private/platform`);
+async function handlePayReq(doc) {
+  const id = doc.id, ts = Number((doc.data() || {}).ts) || 0, now = Date.now();
+  const note = (await platformNote(id).get()).data() || {};
+  if (ts === note.payTs || now - (note.payAt || 0) < 3 * 3600e3) return;   // qayta ishga tushish yoki ketma-ket bosish
+  await platformNote(id).set({ payTs: ts, payAt: now }, { merge: true });
+  const c = await shopCard(root, id, "💰 <b>Obunani uzaytirish so'rovi</b>\nEgasi bilan bog'lanib, to'lovni oling.");
+  await notifyPlatform(c.text, c.kb);
+}
+async function remindSubscriptions() {
+  const hour = new Date(Date.now() + 5 * 3600e3).getUTCHours(); if (hour < 9 || hour > 20) return;
+  for (const [id, card] of cards) {
+    const stage = remindStage(card); if (!stage) continue;
+    const key = `${card.activeUntil}:${stage}`, ref = platformNote(id);
+    if (((await ref.get()).data() || {}).reminded === key) continue;
+    await ref.set({ reminded: key }, { merge: true });
+    const c = await shopCard(root, id, stage === 'over' ? '🔴 <b>Muddat tugadi</b>' : '⏳ <b>Muddat tugayapti</b>');
+    await notifyPlatform(c.text, c.kb);
+    await notifyShop(id, stage === 'over'
+      ? "🔴 Eco Kassa muddati tugadi. Ma'lumotlaringiz saqlanib turibdi. Davom etish uchun kassani ochib, «Obunani uzaytirish»ni bosing."
+      : `⏳ Eco Kassa muddati ${daysLeft(card.activeUntil)} kundan keyin tugaydi (${day(card.activeUntil)}). Uzaytirish: kassa → Sozlamalar → «Obunani uzaytirish».`);
+  }
+}
+// Eski kartalardagi telefonni yopiq joyga ko'chirish (bir marta)
+async function hidePhone(id, card) {
+  if (!card || card.phone === undefined) return;
+  const batch = root.batch();
+  batch.set(root.doc(`shops/${id}/private/owner`), { phone: String(card.phone || ''), ts: Date.now() }, { merge: true });
+  batch.update(root.doc(`shops/${id}`), { phone: admin.firestore.FieldValue.delete() });
+  await batch.commit();
+  console.log(`[${id}] telefon yopiq joyga ko'chirildi`);
+}
+
+async function notifyPlatform(text, kb) {
   let ids = globalThis.__ECO.platformAdmins;
   if (!ids.length) ids = ((await root.doc('meta/botAdmins').get().catch(() => null))?.data() || {}).ids || [];
-  for (const id of ids) {
-    await fetch(`https://api.telegram.org/bot${MAIN_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: id, text, parse_mode: 'HTML' }) }).catch(() => {});
-  }
+  for (const id of ids) await tgSend(MAIN_TOKEN, id, text, kb);
 }
 
 // ---------- Firestore qoidalari: server o'zi e'lon qiladi (bot/firestore.rules — tools/rules.mjs natijasi) ----------
@@ -122,13 +173,20 @@ await startShop('', MAIN_TOKEN);
 root.collection('signupReq').onSnapshot(snap => {
   for (const ch of snap.docChanges()) if (ch.type !== 'removed') handleSignup(ch.doc).catch(e => console.error('signup', e.message));
 }, e => console.error('signupReq listener', e.message));
+root.collection('payReq').onSnapshot(snap => {
+  for (const ch of snap.docChanges()) if (ch.type !== 'removed') handlePayReq(ch.doc).catch(e => console.error('payReq', e.message));
+}, e => console.error('payReq listener', e.message));
+setInterval(() => remindSubscriptions().catch(e => console.error('obuna eslatmasi', e.message)), 30 * 60e3);
 // Har bir do'kon: kassa serveri doim, bot — egasi token kiritgan bo'lsa (shops/<id>/private/bot).
 const tokenOf = d => ((d.exists ? String(d.data().token || '') : '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
 const watched = new Set();
 root.collection('shops').onSnapshot(snap => {
   for (const ch of snap.docChanges()) {
     const id = ch.doc.id;
-    if (ch.type !== 'removed') { cards.set(id, ch.doc.data() || {}); applyCard(id, ch.doc.data() || {}); }
+    if (ch.type !== 'removed') {
+      cards.set(id, ch.doc.data() || {}); applyCard(id, ch.doc.data() || {});
+      hidePhone(id, ch.doc.data()).catch(e => console.error(`[${id}] telefon`, e.message));
+    } else cards.delete(id);
     if (ch.type === 'removed' || watched.has(id)) continue;
     watched.add(id);
     let first = true;
