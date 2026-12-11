@@ -4,7 +4,7 @@ export const PAGES = [
     file: "royxat.html", entry: "signup.js", robots: "index,follow",
     title: "Do'kon ochish · Eco Kassa",
     desc: "Eco Kassa'da do'koningizni oching: 30 kun bepul, keyin oyiga 10 AQSH dollari.",
-    body: `<section class="intro"><h1>Do'koningizni 1 daqiqada oching</h1>
+    body: `<section class="intro"><h1>Do'koningizni <em>1 daqiqada</em> oching</h1>
 <p>Sotuv, ombor, mijozlar qarzi va hisobot bitta kassada. Kompyuterda ham, telefonda ham ishlaydi.</p>
 <ul class="facts">
 <li><span class="n">1</span><div><b>Nom va telefon</b>Do'kon nomi va telefon raqamingizni yozasiz.</div></li>
@@ -26,7 +26,7 @@ export const PAGES = [
     file: "kirish.html", entry: "login.js", robots: "noindex",
     title: "Kirish · Eco Kassa",
     desc: "Eco Kassa'dagi do'koningizga kirish.",
-    body: `<section class="intro"><h1>Xush kelibsiz</h1>
+    body: `<section class="intro"><h1>Xush <em>kelibsiz</em></h1>
 <p>Do'kon kodini yozing. Login va parolni keyingi oynada, kassaning o'zida kiritasiz.</p>
 <ul class="facts">
 <li><span class="n">?</span><div><b>Kod qayerda?</b>Do'kon ochilganda ko'rsatilgan. Kassada: Sozlamalar → «Telegram bot va obuna».</div></li>

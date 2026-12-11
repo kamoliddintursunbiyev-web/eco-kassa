@@ -1271,6 +1271,94 @@ document.addEventListener(
   },
   !0,
 );
+
+/* ===== Bosh sahifa tepasi («Oltin» dizayn): uchta asosiy karta, haftalik savdo ustunlari, oylik maqsad halqasi ===== */
+var KICO = {
+  sum: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>',
+  up: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  rc: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+};
+var kIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${KICO[k]}</svg>`;
+function xWeekBars() {
+  let d0 = _T(0)[0] + 864e5,
+    w = 7 * 864e5,
+    n = Math.max(1, Math.min(6, Math.floor(LIVE_DAYS / 7))),
+    rows = [];
+  for (let i = n - 1; i >= 0; i--) {
+    let b = d0 - i * w,
+      a = b - w;
+    rows.push({ v: salesSummary(a, b).total, lbl: i === 0 ? "Shu hafta" : i + " hafta oldin", a });
+  }
+  let mx = Math.max(1, ...rows.map((x) => x.v)),
+    top = rows.reduce((m, x, i) => (x.v > rows[m].v ? i : m), 0);
+  return `<div class="wbars" role="img" aria-label="Oxirgi ${n} hafta savdosi">${rows
+    .map(
+      (x, i) =>
+        `<div class="${i === top && x.v ? "top" : ""}" title="${esc(x.lbl)}: ${money(x.v)} so'm"><em>${x.v ? shortMoney(x.v) : ""}</em><i style="height:${Math.max(2, Math.round((x.v / mx) * 100))}%"></i><span>${i === n - 1 ? "Shu" : "H" + (i + 1)}</span></div>`,
+    )
+    .join("")}</div>`;
+}
+function xMonthGoal() {
+  let now = new Date(),
+    a = new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+    pa = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(),
+    cur = salesSummary(a, Date.now() + 864e5).total,
+    set = num((state.settings || {}).monthGoal),
+    prev = salesSummary(pa, a).total,
+    goal = set || prev,
+    pct = goal ? Math.round((cur / goal) * 100) : 0,
+    R = 52,
+    C = 2 * Math.PI * R,
+    off = C * (1 - Math.min(1, pct / 100));
+  return `<button class="ring" type="button" ${isOwner() ? 'onclick="xGoalEdit()"' : "disabled"} aria-label="Oylik maqsad: ${pct}%">
+   <span class="rw"><svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe58f"/><stop offset="1" stop-color="#f6a400"/></linearGradient></defs>
+   <circle class="tr" cx="64" cy="64" r="${R}" stroke-width="12"/><circle class="pg" cx="64" cy="64" r="${R}" stroke-width="12" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>
+   <span class="lbl"><b>${goal ? pct + "%" : "\u2014"}</b><small>${goal ? shortMoney(cur) + " / " + shortMoney(goal) : "maqsad qo'yilmagan"}</small></span></span>
+   <small class="muted" style="margin-top:8px">${set ? "O'zingiz qo'ygan maqsad" : goal ? "Maqsad: o'tgan oy savdosi" : isOwner() ? "Bosib, maqsad qo'ying" : ""}</small></button>`;
+}
+window.xGoalEdit = () => {
+  if (!isOwner()) return;
+  openModal(
+    "Oylik savdo maqsadi",
+    `<label class="l" for="goalV">Shu oy uchun maqsad (so'm). 0 — o'tgan oy savdosi maqsad bo'ladi.<input id="goalV" class="f num" inputmode="numeric" value="${num((state.settings || {}).monthGoal) || ""}"></label>`,
+    `<button class="btn primary" type="button" onclick="xGoalSave()">Saqlash</button><button class="btn" data-close="x">Bekor</button>`,
+  );
+};
+window.xGoalSave = async () => {
+  let v = Math.max(0, Math.round(num(qsel("#goalV").value)));
+  try {
+    await dbUpdate("meta", "settings", { monthGoal: v });
+    state.settings.monthGoal = v;
+    closeModal();
+    render();
+  } catch {
+    toast("Saqlab bo'lmadi");
+  }
+};
+function xHomeTop(t, r, n) {
+  let k = (ico, cls, label, val, unit, tr) =>
+    `<div class="kpi"><div class="kh"><span class="ki ${cls}">${kIco(ico)}</span>${label}</div><div class="kv"><b>${val}</b>${unit ? `<small>${unit}</small>` : ""}${tr}</div></div>`;
+  return `<div class="kbig">
+   ${k("sum", "g", "Savdo", money(t.total), "so'm", trendBadge(t.total, r.total, ""))}
+   ${k("up", "v", "Foyda", money(t.profit), "so'm", trendBadge(t.profit, r.profit, ""))}
+   ${k("rc", "o", "Cheklar", t.cnt, "ta", trendBadge(t.cnt, r.cnt, ""))}
+  </div>
+  <div class="dgrid">
+   <div class="panel"><div class="panel-h"><h2 style="margin:0">Haftalik savdo</h2><span class="spacer"></span><span class="tagok">so'nggi ${Math.max(1, Math.min(6, Math.floor(LIVE_DAYS / 7)))} hafta</span></div><div class="panel-b">${xWeekBars()}</div></div>
+   <div class="panel"><div class="panel-h"><h2 style="margin:0">Oylik maqsad</h2></div><div class="panel-b">${xMonthGoal()}</div></div>
+  </div>`;
+}
+/* Yon menyuni belgilarga yig'ish */
+window.xSideMini = () => {
+  let on = !document.documentElement.classList.contains("side-mini");
+  document.documentElement.classList.toggle("side-mini", on);
+  try {
+    localStorage.setItem("eco.sideMini", on ? "1" : "");
+  } catch {}
+};
+try {
+  localStorage.getItem("eco.sideMini") && document.documentElement.classList.add("side-mini");
+} catch {}
 function pageHome() {
   let n = periodRange(state.bp || "1"),
     e = 864e5,
@@ -1414,14 +1502,16 @@ function pageHome() {
       ["30", "30 kun"],
       ["m", "Shu oy"],
     ];
+  let today = ((L) => L.getDate() + "-" + ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"][L.getMonth()])(new Date());
   return `<div class="dash">
-  <h1 class="page">${n.title} \xB7 ${((L) => L.getDate() + "-" + ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"][L.getMonth()])(new Date())}</h1>
+  <div class="dhead"><div><h1>${esc(state.settings.shopName || DEF_SHOP)}</h1><div class="sub">${n.title} \xB7 ${today}</div></div><span class="spacer"></span>
+   <span class="dchip">${svgIcon("chart").replace("<svg", '<svg style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2"')}${n.title}</span>
+   <button class="btn primary" data-gotab="sotuv">+ Yangi sotuv</button></div>
+  ${xHomeTop(t, r, n)}
   <div class="chips">${_.map(([L, K]) => `<button data-bp="${L}" aria-pressed="${(state.bp || "1") === L}">${K}</button>`).join("")}</div>
   ${T.length ? `<button class="btn warn" style="width:100%;margin-bottom:12px;padding:12px" data-gotab="buyurtma">\u{1F4E8} ${T.length} ta yangi Telegram buyurtma \u2014 ko'rish</button>` : ""}
   <div class="kpis">
-   <div class="kpi good"><div class="k">Savdo</div><div class="v num">${money(t.total)}</div>${trendBadge(t.total, r.total, n.lbl)}</div>
-   <div class="kpi"><div class="k">Foyda \xB7 marja ${k}%</div><div class="v num">${money(t.profit)}</div>${trendBadge(t.profit, r.profit, n.lbl)}</div>
-   <div class="kpi"><div class="k">Cheklar</div><div class="v num">${t.cnt}</div>${trendBadge(t.cnt, r.cnt, n.lbl)}</div>
+   <div class="kpi"><div class="k">Foyda marjasi</div><div class="v num">${k}%</div></div>
    <div class="kpi"><div class="k">O'rtacha chek</div><div class="v num">${money(t.cnt ? t.total / t.cnt : 0)}</div>${trendBadge(t.cnt ? t.total / t.cnt : 0, r.cnt ? r.total / r.cnt : 0, n.lbl)}</div>
    <div class="kpi warn"><div class="k">Qarzga berildi</div><div class="v num">${money(t.debt)}</div></div>
    <div class="kpi"><div class="k">Qarzdan qaytdi</div><div class="v num">${money(s)}</div></div>

@@ -53,7 +53,7 @@
   // Kunduzgi / tungi ko'rinish (kassa bilan bir xil kalit)
   const mode = $(".mode");
   if (mode) mode.onclick = () => {
-    const r = document.documentElement, dark = r.dataset.scheme ? r.dataset.scheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    const r = document.documentElement, dark = r.dataset.scheme !== "light";
     r.dataset.scheme = dark ? "light" : "dark";
     try { localStorage.setItem("eco.mode", r.dataset.scheme); } catch {}
   };

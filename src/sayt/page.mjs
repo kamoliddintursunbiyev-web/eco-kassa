@@ -27,7 +27,7 @@ ${Object.entries(LANGS).map(([k, x]) => `<link rel="alternate" hreflang="${k}" h
 <link rel="alternate" hreflang="x-default" href="${BASE + LANGS.uz.path}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Eco Kassa"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${esc(t.title)}"><meta property="og:description" content="${esc(t.desc)}"><meta property="og:image" content="${BASE}sayt/img/og-${lang}.png">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0c0a07">
 <script>try{var m=localStorage.getItem("eco.mode");(m==="dark"||m==="light")&&(document.documentElement.dataset.scheme=m)}catch(e){}</script>
 <link rel="icon" href="${up}icon-192.png"><link rel="apple-touch-icon" href="${up}apple-touch-icon.png">
 <link rel="preload" href="${up}fonts/golos-text-${lang === "ru" ? "cyrillic" : "latin"}-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
