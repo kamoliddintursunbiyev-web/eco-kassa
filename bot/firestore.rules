@@ -234,7 +234,8 @@ service cloud.firestore {
     // To'lovlar: faqat qo'shiladi, o'zgartirilmaydi.
     match /payments/{id} {
       allow read: if isDevice();
-      allow create: if isDevice()
+      // Faqat tizimga kirgan xodim (bot tasdiqlagan sessiya) to'lov yoza oladi: loginsiz qurilma mijoz qarzini kamaytira olmaydi.
+      allow create: if isDevice() && liveSess()
         && request.resource.data.get('kind', '') in ['client', 'supplier']
         && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0;
       allow update: if isOwner();
@@ -250,8 +251,9 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     // Rahbarga tegishli maxfiy sozlamalar (AI kaliti).
+    // bot — Telegram bot tokeni, market — Uzum/Yandex kalitlari: kassa o'qiy olmaydi, faqat server o'qiydi.
     match /private/{d} {
-      allow read: if isOwner() || can('addProd') || can('editProd');
+      allow read: if !(d in ['bot', 'market']) && (isOwner() || can('addProd') || can('editProd'));
       allow write: if isOwner();
     }
 
@@ -286,10 +288,21 @@ service cloud.firestore {
     }
     // Do'kon kartasi (nom, muddat): manzilini bilgan o'qiydi, ro'yxatini hech kim ololmaydi. Faqat server yozadi.
     // Egasining telefoni bu yerda EMAS — shops/{shop}/private/owner da.
+    // Platforma egasi (asosiy do'kon rahbari, tizimga kirgan): hamma do'konlar ro'yxatini ko'radi,
+    // bloklaydi/ochadi va to'lovdan keyin muddatni uzaytiradi. Boshqa maydonlarga tegolmaydi.
     match /shops/{shop} {
       allow get: if true;
-      allow list: if false;
-      allow write: if false;
+      allow list: if isOwner();
+      allow create, delete: if false;
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'activeUntil', 'plan', 'paidAt', 'paidBy'])
+        && request.resource.data.get('activeUntil', 0) is number
+        && request.resource.data.get('plan', 'trial') in ['trial', 'paid']
+        && request.resource.data.get('blocked', false) is bool;
+      // Egasining telefoni: faqat platforma egasi o'qiydi.
+      match /private/owner {
+        allow get: if isOwner();
+      }
 
 
       // ---------- Yordamchi funksiyalar ----------
@@ -527,7 +540,8 @@ service cloud.firestore {
       // To'lovlar: faqat qo'shiladi, o'zgartirilmaydi.
       match /payments/{id} {
         allow read: if isDeviceS();
-        allow create: if isDeviceS()
+        // Faqat tizimga kirgan xodim (bot tasdiqlagan sessiya) to'lov yoza oladi: loginsiz qurilma mijoz qarzini kamaytira olmaydi.
+        allow create: if isDeviceS() && liveSessS()
           && request.resource.data.get('kind', '') in ['client', 'supplier']
           && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0;
         allow update: if isOwnerS();
@@ -543,8 +557,9 @@ service cloud.firestore {
         allow update, delete: if false;
       }
       // Rahbarga tegishli maxfiy sozlamalar (AI kaliti).
+      // bot — Telegram bot tokeni, market — Uzum/Yandex kalitlari: kassa o'qiy olmaydi, faqat server o'qiydi.
       match /private/{d} {
-        allow read: if d != 'bot' && (isOwnerS() || canS('addProd') || canS('editProd'));
+        allow read: if !(d in ['bot', 'market']) && (isOwnerS() || canS('addProd') || canS('editProd'));
         allow write: if isOwnerS();
       }
 

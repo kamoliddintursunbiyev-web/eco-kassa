@@ -11,7 +11,7 @@ export const LANGS = {
     title: "Eco Kassa: do‘kon uchun kassa, ombor va qarz daftari",
     desc: "Sotuv, ombor, mijozlar qarzi va hisobot bitta dasturda. Kompyuter va telefonda, internet uzilganda ham ishlaydi. Birinchi 30 kun bepul.",
     skip: "Asosiy qismga o‘tish", langLabel: "Til",
-    nav: { can: "Imkoniyatlar", start: "Boshlash", price: "Narxi", faq: "Savollar" }, enter: "Kassaga kirish",
+    nav: { can: "Imkoniyatlar", start: "Boshlash", price: "Narxi", faq: "Savollar" }, enter: "Kassaga kirish", mode: "Kunduzgi yoki tungi ko‘rinish",
     h1: "Do‘koningiz hisobi bitta kassada",
     lead: "Sotuv, ombor, mijozlar qarzi va hisobot. Kompyuterda ham, telefonda ham ishlaydi. Internet uzilsa, savdo to‘xtamaydi.",
     cta: "Do‘konni ochish", ctaNote: "30 kun bepul, keyin oyiga $10. Do‘kon nomi va telefon raqami yetarli.",
@@ -45,7 +45,7 @@ export const LANGS = {
         ["Soting", "Brauzerda ishlaydi, o‘rnatish shart emas. Xohlasangiz, telefon ekraniga qo‘shib qo‘yasiz."],
       ],
     },
-    price: { h: "30 kun bepul, keyin oyiga 10 AQSH dollari", p: "Obuna tugasa, ma’lumotlaringiz o‘chmaydi: to‘lovdan keyin hammasi joyida ochiladi." },
+    price: { h: "30 kun bepul, keyin oyiga 10 AQSH dollari", p: "Muddat tugashidan oldin kassada va Telegram’da ogohlantiramiz. To‘lov qilinmasa, kassa ishlamay qoladi, lekin ma’lumotlaringiz o‘chmaydi: to‘lovdan keyin hammasi joyida ochiladi." },
     faq: {
       h: "Ko‘p so‘raladigan savollar",
       q: [
@@ -64,7 +64,7 @@ export const LANGS = {
     title: "Eco Kassa: касса, склад и учёт долгов для магазина",
     desc: "Продажи, склад, долги клиентов и отчёты в одной программе. Работает на компьютере и телефоне, даже без интернета. Первые 30 дней бесплатно.",
     skip: "Перейти к содержанию", langLabel: "Язык",
-    nav: { can: "Возможности", start: "Как начать", price: "Цена", faq: "Вопросы" }, enter: "Войти в кассу",
+    nav: { can: "Возможности", start: "Как начать", price: "Цена", faq: "Вопросы" }, enter: "Войти в кассу", mode: "Светлая или тёмная тема",
     h1: "Весь учёт магазина в одной кассе",
     lead: "Продажи, склад, долги клиентов и отчёты. Работает и на компьютере, и на телефоне. Если пропадёт интернет, торговля не остановится.",
     cta: "Открыть магазин", ctaNote: "30 дней бесплатно, затем $10 в месяц. Нужны только название и телефон.",
@@ -98,7 +98,7 @@ export const LANGS = {
         ["Продавайте", "Касса работает в браузере, устанавливать ничего не нужно. При желании добавьте её на экран телефона."],
       ],
     },
-    price: { h: "30 дней бесплатно, затем 10 долларов США в месяц", p: "Если подписка закончится, данные не удалятся: после оплаты всё откроется на прежнем месте." },
+    price: { h: "30 дней бесплатно, затем 10 долларов США в месяц", p: "Перед окончанием срока предупредим в кассе и в Telegram. Без оплаты касса перестанет работать, но данные не удалятся: после оплаты всё откроется на прежнем месте." },
     faq: {
       h: "Частые вопросы",
       q: [
@@ -117,7 +117,7 @@ export const LANGS = {
     title: "Eco Kassa: point of sale, stock and customer debts for shops",
     desc: "Sales, stock, customer debts and reports in one app. Works on computer and phone, even offline. The first 30 days are free.",
     skip: "Skip to content", langLabel: "Language",
-    nav: { can: "Features", start: "Get started", price: "Pricing", faq: "Questions" }, enter: "Sign in",
+    nav: { can: "Features", start: "Get started", price: "Pricing", faq: "Questions" }, enter: "Sign in", mode: "Light or dark theme",
     h1: "Run your whole shop from one till",
     lead: "Sales, stock, customer debts and reports, on your computer and your phone. If the internet drops, you keep selling.",
     cta: "Open your shop", ctaNote: "Free for 30 days, then $10 a month. All you need is a shop name and a phone number.",
@@ -151,7 +151,7 @@ export const LANGS = {
         ["Start selling", "It runs in the browser, so there is nothing to install. You can add it to your phone’s home screen."],
       ],
     },
-    price: { h: "Free for 30 days, then 10 US dollars a month", p: "If your subscription runs out, your data is not deleted: pay, and everything opens where you left it." },
+    price: { h: "Free for 30 days, then 10 US dollars a month", p: "We warn you in the till and in Telegram before your time runs out. Without payment the till stops working, but your data is not deleted: pay, and everything opens where you left it." },
     faq: {
       h: "Common questions",
       q: [

@@ -5,6 +5,7 @@
 // Muhit: BOT_TOKEN, FIREBASE_SA, SHOP_URL, KASSA_URL (ixtiyoriy), PLATFORM_ADMINS (to'lovni uzaytiruvchi Telegram ID'lar).
 import admin from 'firebase-admin';
 import { randomBytes } from 'node:crypto';
+import { syncShop } from './market.js';
 import { scoped, slug, validateSignup, platformCommand, platformCallback, shopsKeyboard, shopCard, remindStage, daysLeft } from './platform.js';
 
 const SA = (process.env.FIREBASE_SA || '').trim();
@@ -19,9 +20,8 @@ import { TRIAL_DAYS, DAY } from './platform.js';
 const withShop = (url, id) => { const u = new URL(url); if (id) u.searchParams.set('d', id); return u.href; };
 globalThis.__ECO = { admin, root, shops: new Map(), platformCommand: text => platformCommand(root, text),
   shopsKeyboard: () => shopsKeyboard(root), platformCallback: async data => {
-    const r = await platformCallback(root, data);
-    if (r && r.extended) notifyShop(r.extended.id, `✅ Obunangiz uzaytirildi: ${day(r.extended.until)} gacha. Rahmat!`).catch(e => console.error('obuna xabari', e.message));
-    return r;
+    // Egasiga xabarni do'konlar kuzatuvchisi yuboradi (muddat o'zgarishini o'zi ko'radi) — ikki marta bormasin.
+    return platformCallback(root, data);
   },
   platformAdmins: String(process.env.PLATFORM_ADMINS || '').split(/[,\s]+/).filter(Boolean).map(Number) };
 
@@ -53,7 +53,26 @@ async function startShop(id, token) {
   });
   if (cards.has(id)) applyCard(id, cards.get(id));
   await import('./shop.js' + (id ? `?id=${encodeURIComponent(id)}` : ''));
+  marketWatch(id);
 }
+
+// ---------- Marketpleyslar (Uzum, Yandex Market): qoldiq va narxni yuborish ----------
+// Kalitlar o'zgarganda (5 soniyadan keyin) va har 15 daqiqada. Bloklangan yoki muddati o'tgan do'konda ishlamaydi.
+const marketTimers = new Map();
+const shopActive = id => { const c = globalThis.__ECO.shops.get(id); return !!c && (!id || (!c.blocked && c.activeUntil > Date.now())); };
+function marketSoon(id, ms = 5000) {
+  clearTimeout(marketTimers.get(id));
+  marketTimers.set(id, setTimeout(() => {
+    const cfg = globalThis.__ECO.shops.get(id);
+    if (cfg && shopActive(id)) syncShop(cfg.db).catch(e => console.error(`[${id}] market`, e.message));
+  }, ms));
+}
+function marketWatch(id) {
+  const cfg = globalThis.__ECO.shops.get(id); if (!cfg || cfg.marketWatched) return;
+  cfg.marketWatched = true;
+  cfg.db.doc('private/market').onSnapshot(d => { if (d.exists) marketSoon(id); }, e => console.error(`[${id}] market listener`, e.message));
+}
+setInterval(() => { for (const id of globalThis.__ECO.shops.keys()) marketSoon(id, 1000 + Math.random() * 60e3); }, 15 * 60e3);
 
 // ---------- Do'kon ochish (ro'yxatdan o'tish) ----------
 const signupTimes = new Map();
@@ -84,6 +103,7 @@ async function handleSignup(doc) {
 }
 
 // Platforma egasiga xabar (asosiy bot orqali)
+const SALES_PHONE = '+998 93 270 47 17';   // src/app.js SALES_PHONE bilan bir xil
 const day = ts => new Date(ts).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' });
 async function tgSend(token, chat_id, text, reply_markup) {
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -184,7 +204,14 @@ root.collection('shops').onSnapshot(snap => {
   for (const ch of snap.docChanges()) {
     const id = ch.doc.id;
     if (ch.type !== 'removed') {
-      cards.set(id, ch.doc.data() || {}); applyCard(id, ch.doc.data() || {});
+      const prev = cards.get(id), next = ch.doc.data() || {};
+      // Muddat uzaytirilsa (botdagi tugma yoki kassadagi Platforma bo'limi) — do'kon egasiga xabar.
+      if (prev && Number(next.activeUntil) > (Number(prev.activeUntil) || 0) && next.paidAt && next.paidAt !== prev.paidAt)
+        notifyShop(id, `✅ Obunangiz uzaytirildi: ${day(next.activeUntil)} gacha. Rahmat!`).catch(e => console.error('obuna xabari', e.message));
+      if (prev && prev.blocked !== next.blocked)
+        notifyShop(id, next.blocked ? "⛔ Eco Kassa vaqtincha to'xtatildi. Ma'lumotlaringiz saqlanib turibdi. Savollar bo'yicha: " + SALES_PHONE
+          : '✅ Eco Kassa qayta ochildi. Ishni davom ettirishingiz mumkin.').catch(e => console.error('blok xabari', e.message));
+      cards.set(id, next); applyCard(id, next);
       hidePhone(id, ch.doc.data()).catch(e => console.error(`[${id}] telefon`, e.message));
     } else cards.delete(id);
     if (ch.type === 'removed' || watched.has(id)) continue;

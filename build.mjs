@@ -6,7 +6,8 @@ import fs from "fs";
 import { build, transform } from "esbuild";
 import { fileURLToPath } from "url";
 import { page } from "./src/sayt/page.mjs";
-import { LANGS } from "./src/sayt/text.mjs";
+import { LANGS, PHONE } from "./src/sayt/text.mjs";
+import { PAGES } from "./src/auth/pages.mjs";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -65,3 +66,24 @@ for (const [lang, t] of Object.entries(LANGS)) {
   fs.writeFileSync(new URL("index.html", dir), page(lang, siteCss, siteJs));
 }
 console.log("sayt/ tayyor: " + Object.keys(LANGS).join(", "));
+
+// Ro'yxatdan o'tish va kirish sahifalari: src/auth/ -> royxat.html, kirish.html
+const authShell = read("./src/auth/shell.html");
+const authCss = (await transform(read("./src/auth/auth.css"), { loader: "css", minify: true, charset: "utf8" })).code.trim();
+const fbCfg = (shell.match(/window\.ECO_FIREBASE_CONFIG=(\{[^<]*?\});/) || [])[1];
+if (!fbCfg) throw new Error("shell.html: ECO_FIREBASE_CONFIG topilmadi");
+for (const pg of PAGES) {
+  const js = await build({
+    entryPoints: [fileURLToPath(new URL(`./src/auth/${pg.entry}`, import.meta.url))],
+    bundle: true, write: false, minify: true, format: "iife", target: "es2020", charset: "utf8", legalComments: "none",
+  });
+  const code = js.outputFiles[0].text.trimEnd();
+  if (/<\/script/i.test(code)) throw new Error(`${pg.entry} ichida '</script' bor`);
+  const html = authShell
+    .replace("@TITLE@", () => pg.title).replace("@DESC@", () => pg.desc).replace("@ROBOTS@", () => pg.robots)
+    .replace("@TEL@", () => PHONE.replace(/ /g, "")).replace("@PHONE@", () => PHONE.replace(/ /g, "\u00a0"))
+    .replace("@CONFIG@", () => fbCfg).replace("@BODY@", () => pg.body)
+    .replace("/*@STYLES*/", () => authCss).replace("/*@BUNDLE*/", () => code);
+  fs.writeFileSync(new URL(`./${pg.file}`, import.meta.url), html);
+  console.log(`${pg.file} tayyor: ${(html.length / 1024).toFixed(0)} KB`);
+}

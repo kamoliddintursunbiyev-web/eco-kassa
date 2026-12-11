@@ -1791,7 +1791,9 @@ function render(n) {
                           ? (e.innerHTML = xAnalysisPage())
                           : state.tab === "buyurtma"
                             ? (e.innerHTML = pageOrders())
-                            : (e.innerHTML = pageSettings()),
+                            : state.tab === "platforma"
+                              ? (e.innerHTML = xPlatformPage())
+                              : (e.innerHTML = pageSettings()),
     t && !n)
   ) {
     let r = document.getElementById(t);
@@ -2445,6 +2447,7 @@ xTgPost("web_app_expand");
 xTgPost("web_app_setup_swipe_behavior", { allow_vertical_swipe: !1 });
 function xTabOk(t) {
   if (xSaleOnly) return t === "sotuv";
+  if (t === "platforma") return xPlatformOk();
   if (isOwner()) return !0;
   return t === "bosh" || t === "sozlama" || t === "marketing" || t === "tahlil"
     ? !1
@@ -8691,6 +8694,7 @@ function pageSettings() {
    ${(n.staff || []).map((e, t) => `<tr><td><b>${esc(e.name)}</b>${e.off ? ' <span class="pill">yopilgan</span>' : ""}</td><td class="num">${esc(e.login || "\u2014")}</td><td>${e.role === "owner" ? "Rahbar" : "Sotuvchi"}</td><td class="r"><button class="btn sm" data-editstaff="${t}">Tahrirlash</button>${e.main ? "" : ` <button class="btn sm ${e.off ? "" : "danger"}" data-staffoff="${t}">${e.off ? "Ochish" : "Yopish"}</button>`}</td></tr>`).join("")}
    </tbody></table></div><div class="panel-b note" style="margin:0 14px 14px">Profilni faqat rahbar yaratadi va parolini o'zgartiradi. Har bir chekda kim sotgani yoziladi.</div></div>
   ${isOwner() ? alertsPanelHtml() : ""}
+  ${isOwner() ? xMarketPanel() : ""}
   <div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Zaxira nusxa (backup)</h2></div><div class="panel-b" style="display:grid;gap:12px">
    <div class="note">Hamma ma'lumot Google serverida (Firebase) saqlanadi va istalgan qurilmadan ko'rinadi. Ma'lumotni o'chirish taqiqlangan \u2014 tovar faqat arxivga olinadi. Qo'shimcha xavfsizlik uchun haftada bir marta zaxira faylini olib qo'ying.
    ${(() => {
@@ -10319,21 +10323,21 @@ window.xPayAsk = async (b) => {
 /* Muddat tugashiga 7 kun qolganda rahbarga yuqorida eslatma chiqadi. */
 function xSubBanner() {
   let left = SHOP ? xShopDaysLeft() : null,
-    show = left != null && left <= 7 && isOwner() && !state.gate,
+    show = left != null && left <= 7 && !state.gate,
     el = qsel("#xSub");
   if (!show) return void (el && el.remove());
-  if (el) return;
-  el = document.createElement("div");
-  el.id = "xSub";
-  el.className = "subbar";
-  el.innerHTML = `<span>${xShopInfo.plan === "paid" ? "Obuna" : "Bepul sinov"} muddati ${left} kundan keyin tugaydi.</span>${xPayBtn()}`;
-  document.body.prepend(el);
+  el || ((el = document.createElement("div")), (el.id = "xSub"), document.body.prepend(el));
+  el.className = "subbar" + (left <= 3 ? " urgent" : "");
+  el.setAttribute("role", "status");
+  el.innerHTML = `<span>${esc(xSubText(left))}</span>${isOwner() ? xPayBtn() : '<span class="muted">Rahbarga ayting.</span>'}`;
+  xSubModal(left);
 }
 function xBotPanel() {
   let left = xShopDaysLeft(),
     plan = xShopInfo && xShopInfo.plan === "paid" ? "Obuna" : "Bepul sinov";
   return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Telegram bot va obuna</h2></div><div class="panel-b" style="display:grid;gap:10px">
-  <div><b>${plan}:</b> ${left == null ? "—" : left + " kun qoldi"} <span class="muted">· do'kon manzili: ?d=${esc(SHOP)}</span></div>
+  <div><b>${plan}:</b> ${left == null ? "—" : left + " kun qoldi"} (${xDay(xShopInfo && xShopInfo.activeUntil)} gacha) <span class="muted">· do'kon kodi: <b>${esc(SHOP)}</b> (boshqa qurilmadan kirishda kerak)</span></div>
+  <div class="muted">Muddat tugaganda to'lov qilinmasa, kassa va Telegram do'kon ishlamay qoladi. Ma'lumotlaringiz o'chmaydi: to'lovdan keyin hammasi joyida ochiladi.</div>
   <div class="muted">Narxi: oyiga ${PRICE_USD} AQSH dollari. Aloqa: <a href="tel:${SALES_PHONE.replace(/ /g, "")}">${SALES_PHONE}</a></div>
   <div>${xPayBtn()}</div>
   <div class="muted">O'z botingizni ulang: Telegram'da @BotFather → /newbot → berilgan tokenni shu yerga qo'ying. Mijozlar botda do'koningizni ochadi, buyurtmalar sizga keladi.</div>
@@ -10361,6 +10365,256 @@ function xBotStateLoad() {
     })
     .catch(() => {});
 }
+/* ===== Obuna ogohlantirishlari =====
+   Bepul sinov va obuna oxirida: 7 kun qolganda hammaga sariq tasma, 3 kun qolganda qizil tasma va rahbarga kuniga bir marta
+   oyna chiqadi. Muddat tugasa yoki platforma egasi bloklasa, kassa yopiladi (xShopCheck), ma'lumot o'chmaydi. */
+function xSubText(left) {
+  let trial = !xShopInfo || xShopInfo.plan !== "paid";
+  return left <= 0
+    ? `${trial ? "Bepul sinov" : "Obuna"} muddati bugun tugaydi. To'lov qilinmasa, kassa ertadan ishlamay qoladi.`
+    : `${trial ? "Bepul sinov" : "Obuna"} tugashiga ${left} kun qoldi. Keyin to'lov qilinmasa, kassa va Telegram do'kon ishlamay qoladi. Ma'lumotlaringiz saqlanib turadi.`;
+}
+function xSubModal(left) {
+  if (!isOwner() || left > 3) return;
+  let key = "eco.subWarn", today = new Date().toDateString();
+  if (store.get(key, "") === today) return;
+  store.set(key, today);
+  openModal(
+    "Muddat tugayapti",
+    `<div style="display:grid;gap:10px"><p>${esc(xSubText(left))}</p>
+     <p class="muted">Narxi: oyiga ${PRICE_USD} AQSH dollari. «Obunani uzaytirish»ni bossangiz, biz ro'yxatdagi telefoningizga bog'lanamiz.
+     To'lov qabul qilingach, kassa uzilishsiz ishlashda davom etadi.</p>
+     <p>Aloqa: <a href="tel:${SALES_PHONE.replace(/ /g, "")}"><b>${SALES_PHONE}</b></a></p></div>`,
+    `${xPayBtn()}<button class="btn" data-close="x">Keyinroq</button>`,
+  );
+}
+
+/* ===== Platforma (faqat asosiy do'kon rahbari): barcha do'konlar, bloklash/ochish, to'lovdan keyin uzaytirish ===== */
+var xPlat = { list: null, phones: {}, err: "", busy: !1 };
+function xPlatformOk() {
+  return !SHOP && isOwner() && !xSaleOnly;
+}
+async function xPlatLoad() {
+  if (xPlat.busy) return;
+  xPlat.busy = !0;
+  xPlat.err = "";
+  try {
+    let s = await fsGetDocs(rootCollection(fire.db, "shops"));
+    xPlat.list = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    await Promise.all(
+      xPlat.list.map(async (x) => {
+        if (xPlat.phones[x.id] !== void 0) return;
+        try {
+          let p = await fsGetDoc(rootDoc(fire.db, "shops", x.id, "private", "owner"));
+          xPlat.phones[x.id] = (p.exists() && p.data().phone) || "";
+        } catch {
+          xPlat.phones[x.id] = "";
+        }
+      }),
+    );
+  } catch (e) {
+    xPlat.err =
+      e && e.code === "permission-denied"
+        ? "Ro'yxatni ochib bo'lmadi: rahbar sifatida qayta kiring (Telegram bot ishlab turgan bo'lishi kerak)."
+        : "Ro'yxatni yuklab bo'lmadi. Internetni tekshiring.";
+  }
+  xPlat.busy = !1;
+  state.tab === "platforma" && render();
+}
+var xDay = (ts) => (ts ? new Date(ts).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" }) : "—");
+function xPlatState(x) {
+  let left = Math.ceil((num(x.activeUntil) - Date.now()) / 864e5);
+  return x.blocked
+    ? ['<span class="pill danger">Bloklangan</span>', 3]
+    : left <= 0
+      ? ['<span class="pill danger">Muddati tugagan</span>', 2]
+      : left <= 7
+        ? [`<span class="pill warn">${left} kun qoldi</span>`, 1]
+        : [`<span class="pill ok">${left} kun qoldi</span>`, 0];
+}
+function xPlatformPage() {
+  if (!xPlatformOk()) return xNoPerm();
+  xPlat.list || xPlat.busy || setTimeout(xPlatLoad, 0);
+  let l = (xPlat.list || []).slice().sort((a, b) => num(a.activeUntil) - num(b.activeUntil)),
+    q = (state.platQ || "").toLowerCase(),
+    rows = l.filter((x) => !q || (x.name + " " + x.id + " " + (xPlat.phones[x.id] || "")).toLowerCase().includes(q)),
+    cnt = (f) => l.filter(f).length,
+    act = cnt((x) => !x.blocked && num(x.activeUntil) > Date.now());
+  return `<h1 class="page">Platforma: do'konlar</h1>
+  <div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px">
+   <div class="panel"><div class="panel-b"><div class="muted">Jami do'kon</div><b style="font-size:26px">${l.length}</b></div></div>
+   <div class="panel"><div class="panel-b"><div class="muted">Ishlayapti</div><b style="font-size:26px">${act}</b></div></div>
+   <div class="panel"><div class="panel-b"><div class="muted">Pullik obuna</div><b style="font-size:26px">${cnt((x) => x.plan === "paid" && num(x.activeUntil) > Date.now())}</b></div></div>
+   <div class="panel"><div class="panel-b"><div class="muted">Yopiq (blok yoki muddat)</div><b style="font-size:26px">${l.length - act}</b></div></div>
+  </div>
+  <div class="panel"><div class="panel-h"><h2>Barcha do'konlar</h2><span class="spacer"></span>
+   <input class="f" style="max-width:240px" placeholder="Qidirish: nom, kod, telefon" value="${esc(state.platQ || "")}" oninput="xPlatQ(this.value)" id="platQ">
+   <button class="btn sm" type="button" onclick="xPlatRefresh()">Yangilash</button></div>
+   ${xPlat.err ? `<div class="panel-b note">${esc(xPlat.err)}</div>` : ""}
+   ${!xPlat.list && !xPlat.err ? '<div class="panel-b muted">Yuklanmoqda…</div>' : ""}
+   ${
+     xPlat.list
+       ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Do'kon</th><th>Telefon</th><th>Holati</th><th>Turi</th><th>Ochilgan</th><th>Qachongacha</th><th></th></tr></thead><tbody>
+   ${
+     rows
+       .map(
+         (x) => `<tr><td><b>${esc(x.name)}</b><div class="muted num" style="font-size:12px">kod: ${esc(x.id)}</div></td>
+     <td class="num">${xPlat.phones[x.id] ? `<a href="tel:${esc(String(xPlat.phones[x.id]).replace(/[^\d+]/g, ""))}">${esc(xPlat.phones[x.id])}</a>` : "—"}</td>
+     <td>${xPlatState(x)[0]}</td><td>${x.plan === "paid" ? "Pullik" : "Bepul sinov"}</td>
+     <td class="num">${xDay(x.created)}</td><td class="num">${xDay(x.activeUntil)}</td>
+     <td class="r" style="white-space:nowrap"><button class="btn sm primary" type="button" onclick="xPlatExtend('${esc(x.id)}')">To'lov oldim</button>
+      ${x.blocked ? `<button class="btn sm" type="button" onclick="xPlatBlock('${esc(x.id)}',false)">Ochish</button>` : `<button class="btn sm danger" type="button" onclick="xPlatBlock('${esc(x.id)}',true)">Bloklash</button>`}</td></tr>`,
+       )
+       .join("") || '<tr><td colspan="7" class="muted">Hali do\'kon yo\'q. Saytdagi «Do\'konni ochish» orqali ro\'yxatdan o\'tganlar shu yerda chiqadi.</td></tr>'
+   }
+   </tbody></table></div>`
+       : ""
+   }
+   <div class="panel-b note" style="margin:0 14px 14px">Bloklangan yoki muddati tugagan do'konning kassasi va Telegram do'koni ishlamaydi, ma'lumotlari o'chmaydi.
+   «To'lov oldim» muddatni uzaytiradi va do'konni ochadi. Egasiga Telegram boti orqali xabar boradi (bot ulangan bo'lsa).</div></div>`;
+}
+window.xPlatQ = (v) => {
+  state.platQ = v;
+  render();
+};
+window.xPlatRefresh = () => {
+  xPlat.list = null;
+  xPlat.phones = {};
+  render();
+};
+window.xPlatBlock = async (id, on) => {
+  let x = (xPlat.list || []).find((s) => s.id === id);
+  if (!x || !confirm(`${x.name}: ${on ? "bloklansinmi? Kassasi darhol yopiladi" : "qayta ochilsinmi"}?`)) return;
+  try {
+    await fsUpdateDoc(rootDoc(fire.db, "shops", id), { blocked: !!on });
+    x.blocked = !!on;
+    toast(on ? "Bloklandi" : "Ochildi");
+  } catch {
+    toast("Saqlab bo'lmadi: internet yoki rahbar sessiyasini tekshiring");
+  }
+  render();
+};
+window.xPlatExtend = (id) => {
+  let x = (xPlat.list || []).find((s) => s.id === id);
+  if (!x) return;
+  let from = Math.max(num(x.activeUntil), Date.now());
+  openModal(
+    `${x.name}: to'lovni qayd etish`,
+    `<div style="display:grid;gap:10px"><p>Hozirgi muddat: <b>${xDay(x.activeUntil)}</b>${x.blocked ? " (bloklangan)" : ""}.</p>
+     <label class="l" for="platM">Necha oyga to'lov olindi?<select id="platM" class="f">${[1, 3, 6, 12]
+       .map((m) => `<option value="${m}">${m} oy — ${m * PRICE_USD} $ → ${xDay(from + m * 30 * 864e5)} gacha</option>`)
+       .join("")}</select></label>
+     <p class="muted">Saqlangach, do'kon ochiladi va muddat uzayadi.</p></div>`,
+    `<button class="btn primary" type="button" onclick="xPlatExtendGo('${esc(id)}')">Saqlash</button><button class="btn" data-close="x">Bekor</button>`,
+  );
+};
+window.xPlatExtendGo = async (id) => {
+  let x = (xPlat.list || []).find((s) => s.id === id),
+    m = num(qsel("#platM") && qsel("#platM").value) || 1;
+  if (!x) return;
+  let until = Math.max(num(x.activeUntil), Date.now()) + m * 30 * 864e5,
+    upd = { activeUntil: until, plan: "paid", blocked: !1, paidAt: Date.now(), paidBy: state.seller || "" };
+  try {
+    await fsUpdateDoc(rootDoc(fire.db, "shops", id), upd);
+    Object.assign(x, upd);
+    closeModal();
+    toast(`${x.name}: ${xDay(until)} gacha uzaytirildi`);
+  } catch {
+    toast("Saqlab bo'lmadi: internet yoki rahbar sessiyasini tekshiring");
+  }
+  render();
+};
+
+/* ===== Marketpleyslar: Uzum Market va Yandex Market =====
+   Kalitlar private/market da (faqat server o'qiydi, kassa qayta ko'rsatmaydi). Server har 15 daqiqada
+   kassadagi qoldiqni (xohlasa narxni ham) shtrix-kod bo'yicha yuboradi; natija meta/market da. */
+var xMk = { st: null };
+function xMarketLoad() {
+  fsGetDoc(fsDoc(fire.db, "meta", "market"))
+    .then((d) => {
+      xMk.st = d.exists() ? d.data() : {};
+      let el = qsel("#mkState");
+      el && (el.innerHTML = xMarketStateHtml());
+    })
+    .catch(() => {});
+}
+function xMarketStateHtml() {
+  let s = xMk.st;
+  if (!s || !s.ts) return "Hali yuborilmagan.";
+  let one = (n, r) =>
+    !r
+      ? ""
+      : r.ok
+        ? `<div>✅ ${n}: ${r.sent} ta tovar yuborildi${r.prices ? `, ${r.prices} ta narx` : ""}${r.notFound ? ` \xB7 ${r.notFound} ta SKU kassada topilmadi (shtrix-kod mos emas)` : ""}</div>`
+        : `<div>⚠️ ${n}: ${esc(r.error || "xato")}</div>`;
+  return `<div class="muted">Oxirgi yuborish: ${fmtDateTime(s.ts)}</div>${one("Uzum", s.uzum)}${one("Yandex Market", s.yandex)}`;
+}
+function xMarketPanel() {
+  setTimeout(xMarketLoad, 60);
+  let c = (state.settings && state.settings.marketCfg) || {},
+    u = c.uzum || {},
+    y = c.yandex || {};
+  return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Marketpleyslar: Uzum va Yandex Market</h2></div><div class="panel-b" style="display:grid;gap:12px">
+   <div class="note">Kassadagi qoldiq marketpleysdagi tovarlaringizga avtomatik yuboriladi (har 15 daqiqada). Tovarlar <b>shtrix-kod</b> bo'yicha bog'lanadi:
+   marketpleysdagi kartochka shtrix-kodi kassadagi bilan bir xil bo'lishi kerak. Yangi kartochka yaratilmaydi. Kalitlar faqat serverda saqlanadi, bu yerda qayta ko'rinmaydi.
+   Faqat o'z omboringizdan sotish (FBS) uchun: marketpleys omboridagi (FBO) tovar qoldig'iga ta'sir qilmaydi.</div>
+   <fieldset style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px"><legend><b>Uzum Market</b></legend>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mkUzOn" ${u.on ? "checked" : ""}> Qoldiqni Uzum'ga yuborish</label>
+    <label class="l" for="mkUzTok">API token (seller.uzum.uz → Sozlamalar → API; «SKU_UPDATE» ruxsati bilan)<input id="mkUzTok" class="f" type="password" autocomplete="off" placeholder="${u.hasToken ? "saqlangan — o'zgartirish uchun yangisini yozing" : "token"}"></label>
+    <label class="l" for="mkUzRes">Zaxira (har tovardan shuncha dona Uzum'ga ko'rsatilmaydi)<input id="mkUzRes" class="f num" inputmode="numeric" value="${num(u.reserve ?? 1)}"></label>
+   </fieldset>
+   <fieldset style="border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px"><legend><b>Yandex Market</b></legend>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mkYmOn" ${y.on ? "checked" : ""}> Qoldiqni Yandex Market'ga yuborish</label>
+    <label class="l" for="mkYmTok">Api-Key (partner.market.yandex.ru → Sozlamalar → API; «Tovarlar va kartochkalar» va «Narxlar» ruxsati)<input id="mkYmTok" class="f" type="password" autocomplete="off" placeholder="${y.hasToken ? "saqlangan — o'zgartirish uchun yangisini yozing" : "Api-Key"}"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+     <label class="l" for="mkYmBiz">Kabinet raqami (businessId)<input id="mkYmBiz" class="f num" inputmode="numeric" value="${esc(y.businessId || "")}"></label>
+     <label class="l" for="mkYmWh">Omboringiz raqami (warehouseId)<input id="mkYmWh" class="f num" inputmode="numeric" value="${esc(y.warehouseId || "")}"></label>
+    </div>
+    <label class="l" for="mkYmRes">Zaxira (dona)<input id="mkYmRes" class="f num" inputmode="numeric" value="${num(y.reserve ?? 1)}"></label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mkYmPr" ${y.prices ? "checked" : ""}> Narxni ham yuborish (so'mda)</label>
+    <label class="l" for="mkYmMk">Narx ustamasi, % (komissiya uchun; 0 = kassadagi narx)<input id="mkYmMk" class="f num" inputmode="decimal" value="${num(y.markup || 0)}"></label>
+   </fieldset>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" onclick="xMarketSave()">Saqlash va hozir yuborish</button></div>
+   <div id="mkState">${xMarketStateHtml()}</div>
+  </div></div>`;
+}
+window.xMarketSave = async () => {
+  let v = (id) => (qsel("#" + id).value || "").trim(),
+    ch = (id) => !!qsel("#" + id).checked,
+    uz = { on: ch("mkUzOn"), reserve: Math.max(0, Math.floor(num(v("mkUzRes")))) },
+    ym = {
+      on: ch("mkYmOn"),
+      businessId: v("mkYmBiz").replace(/\D/g, ""),
+      warehouseId: v("mkYmWh").replace(/\D/g, ""),
+      reserve: Math.max(0, Math.floor(num(v("mkYmRes")))),
+      prices: ch("mkYmPr"),
+      markup: Math.max(0, Math.min(300, num(v("mkYmMk")))),
+    },
+    old = (state.settings && state.settings.marketCfg) || {};
+  if (ym.on && (!ym.businessId || !ym.warehouseId)) return toast("Yandex uchun kabinet va ombor raqamini yozing");
+  if (uz.on && !v("mkUzTok") && !(old.uzum || {}).hasToken) return toast("Uzum tokenini yozing");
+  if (ym.on && !v("mkYmTok") && !(old.yandex || {}).hasToken) return toast("Yandex Api-Key'ni yozing");
+  let secret = { uzum: { ...uz }, yandex: { ...ym }, ts: Date.now() },
+    upd = {};
+  v("mkUzTok") && (secret.uzum.token = v("mkUzTok"));
+  v("mkYmTok") && (secret.yandex.token = v("mkYmTok"));
+  try {
+    // Tokenlar faqat yangi yozilganda yuboriladi; aks holda saqlangani qoladi (merge).
+    await fsSetDoc(fsDoc(fire.db, "private", "market"), secret, { merge: !0 });
+    upd.marketCfg = {
+      uzum: { ...uz, hasToken: !!(v("mkUzTok") || (old.uzum || {}).hasToken) },
+      yandex: { ...ym, hasToken: !!(v("mkYmTok") || (old.yandex || {}).hasToken) },
+    };
+    await fsUpdateDoc(fsDoc(fire.db, "meta", "settings"), upd);
+    state.settings.marketCfg = upd.marketCfg;
+    toast("Saqlandi. Server 1 daqiqa ichida yuboradi");
+    setTimeout(xMarketLoad, 3e4);
+    render();
+  } catch {
+    toast("Saqlab bo'lmadi: faqat rahbar o'zgartira oladi");
+  }
+};
+
 async function xShopCheck() {
   /* Yangi do'kon: karta (nom, muddat) tekshiriladi. false — davom etmaslik. */
   if (!SHOP) return !0;
@@ -10372,15 +10626,20 @@ async function xShopCheck() {
   }
   if (!d.exists()) {
     showGate(`<div class="lock"><h1>Do'kon topilmadi</h1><div class="muted">«${esc(SHOP)}» manzilida do'kon yo'q.</div>
-      <a class="btn primary" style="margin-top:16px" href="?new=1">🆕 Yangi do'kon ochish</a></div>`);
+      <a class="btn primary" style="margin-top:16px" href="royxat.html">🆕 Yangi do'kon ochish</a> <a class="btn" style="margin-top:16px" href="kirish.html">Boshqa do'konga kirish</a></div>`);
     return !1;
   }
   xShopInfo = d.data();
+  try {
+    /* Kirish sahifasi (kirish.html) shu qurilmada ochilgan do'konlarni ko'rsatadi */
+    let r = JSON.parse(localStorage.getItem("eco.recent") || "[]").filter((x) => x && x.id !== SHOP);
+    localStorage.setItem("eco.recent", JSON.stringify([{ id: SHOP, name: xShopInfo.name || "" }, ...r].slice(0, 5)));
+  } catch {}
   document.title = (xShopInfo.name || "Do'kon") + " · Eco Kassa";
   state.settings.shopName = xShopInfo.name || state.settings.shopName;
   if (xShopInfo.blocked || num(xShopInfo.activeUntil) < Date.now()) {
     showGate(`<div class="lock"><h1>${esc(xShopInfo.name || "Do'kon")}</h1>
-      <div class="muted" style="margin:8px 0">${xShopInfo.blocked ? "Do'kon vaqtincha to'xtatilgan." : "Obuna muddati tugagan."} Ma'lumotlaringiz saqlanib turibdi —
+      <div class="muted" style="margin:8px 0">${xShopInfo.blocked ? "Kassa vaqtincha to'xtatilgan." : xShopInfo.plan === "paid" ? "Obuna muddati tugagan, kassa yopildi." : "30 kunlik bepul sinov tugadi, kassa yopildi."} Ma'lumotlaringiz saqlanib turibdi —
       to'lovdan so'ng hammasi o'z joyida ochiladi.</div>
       <div style="margin-top:16px">${xPayBtn()}</div>
       <div class="muted" style="margin-top:8px">Narxi: oyiga ${PRICE_USD} AQSH dollari. So'rovdan keyin ro'yxatdagi telefoningizga bog'lanamiz. To'lov qabul qilingach, shu oyna o'zi ochiladi.</div>
@@ -10438,7 +10697,7 @@ function showSignup() {
   };
 }
 async function checkDevice() {
-  if (new URLSearchParams(location.search).get("new") === "1") return showSignup();
+  if (new URLSearchParams(location.search).get("new") === "1") return void location.replace("royxat.html");
   if (!(await xShopCheck())) return;
   try {
     if (SHOP && localStorage.getItem("eco.firstSetup") === SHOP && xShopInfo && xShopInfo.ownerDevice === fire.user.uid)
@@ -10452,7 +10711,9 @@ async function checkDevice() {
     return (store.set("eco.device", fire.user.uid), startApp());
   } catch (n) {
     n.code === "permission-denied"
-      ? ((authUi.mode = "device"), showLogin())
+      ? !SHOP && !xSaleOnly && new URLSearchParams(location.search).get("d") !== "main"
+        ? location.replace("kirish.html")
+        : ((authUi.mode = "device"), showLogin())
       : showGate(
           '<div class="lock"><h1>Internet kerak</h1><div class="muted">Bu qurilmani birinchi marta ulash uchun internet kerak.</div><button class="btn primary" style="margin-top:16px" onclick="location.reload()">Qayta urinish</button></div>',
         );

@@ -233,7 +233,8 @@ service cloud.firestore {
     // To'lovlar: faqat qo'shiladi, o'zgartirilmaydi.
     match /payments/{id} {
       allow read: if isDevice();
-      allow create: if isDevice()
+      // Faqat tizimga kirgan xodim (bot tasdiqlagan sessiya) to'lov yoza oladi: loginsiz qurilma mijoz qarzini kamaytira olmaydi.
+      allow create: if isDevice() && liveSess()
         && request.resource.data.get('kind', '') in ['client', 'supplier']
         && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0;
       allow update: if isOwner();
@@ -249,8 +250,9 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     // Rahbarga tegishli maxfiy sozlamalar (AI kaliti).
+    // bot — Telegram bot tokeni, market — Uzum/Yandex kalitlari: kassa o'qiy olmaydi, faqat server o'qiydi.
     match /private/{d} {
-      allow read: if isOwner() || can('addProd') || can('editProd');
+      allow read: if !(d in ['bot', 'market']) && (isOwner() || can('addProd') || can('editProd'));
       allow write: if isOwner();
     }
 

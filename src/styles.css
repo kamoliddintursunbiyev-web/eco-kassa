@@ -536,4 +536,6 @@ table.t tbody tr:hover td{background:var(--surface-2)}
 .side .modebtn{background:rgba(255,255,255,.08);color:inherit;border-color:rgba(255,255,255,.15);margin-bottom:8px}
 
 .subbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 16px;background:#ffd23f;color:#1b1a10;font-weight:600}
+.subbar.urgent{background:#b42318;color:#fff}.subbar.urgent .muted{color:#ffe1dd}
+.pill.warn{background:#fff4d6;color:#7a4b00}.pill.danger{background:#fde4e1;color:#9b1c13}
 @media print{.subbar{display:none}}

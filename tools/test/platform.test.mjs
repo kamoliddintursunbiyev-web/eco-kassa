@@ -95,12 +95,20 @@ test('eslatma bosqichlari', () => {
   assert.equal(remindStage({ activeUntil: now - 1, blocked: true }, now), '');
 });
 
-test("qoidalar: do'konlar ro'yxati va telefon yopiq, har do'kon faqat o'z qurilmalariga ochiq", async () => {
+test("qoidalar: do'konlar ro'yxati va telefon faqat platforma egasiga, har do'kon faqat o'z qurilmalariga ochiq", async () => {
   const { readFileSync } = await import('node:fs');
   const r = readFileSync(new URL('../../bot/firestore.rules', import.meta.url), 'utf8');
   assert.equal(r, readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'));
   const shop = r.slice(r.indexOf('match /shops/{shop}'));
-  assert.match(shop, /allow get: if true;\s+allow list: if false;\s+allow write: if false;/);
+  // Ro'yxat va o'zgartirish: faqat asosiy do'kon rahbari (ildiz isOwner), faqat muddat/blok maydonlari
+  assert.match(shop, /allow get: if true;\s+allow list: if isOwner\(\);\s+allow create, delete: if false;\s+allow update: if isOwner\(\)/);
+  assert.match(shop, /affectedKeys\(\)\.hasOnly\(\['blocked', 'activeUntil', 'plan', 'paidAt', 'paidBy'\]\)/);
+  assert.match(shop, /match \/private\/owner \{\s+allow get: if isOwner\(\);/);
+  // To'lov faqat tizimga kirgan xodimdan (ildizda ham, har do'konda ham)
+  assert.match(r, /match \/payments\/\{id\} \{[^}]*allow create: if isDevice\(\) && liveSess\(\)/);
+  assert.match(shop, /match \/payments\/\{id\} \{[^}]*allow create: if isDeviceS\(\) && liveSessS\(\)/);
+  // Bot tokeni va marketpleys kalitlarini kassa o'qiy olmaydi
+  assert.equal((r.match(/allow read: if !\(d in \['bot', 'market'\]\)/g) || []).length, 2);
   // Do'kon bloki ichidagi har bir yo'l shu do'konga qaraydi
   for (const m of shop.matchAll(/\/databases\/\$\(db\)\/documents\/(\S+)/g)) assert.ok(m[1].startsWith('shops/$(shop)'), m[0]);
   assert.match(r, /'imgBackup','shops','signupReq','payReq'\]/);
