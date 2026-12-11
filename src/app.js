@@ -1049,7 +1049,7 @@ document.addEventListener("click", (n) => {
       ].filter((x) => xTabOk(x[0]));
       openModal(
         "Bo'limlar",
-        `<div class="sheet">${t.map(([i, r]) => `<button data-gotab="${i}">${r}</button>`).join("")}<button type="button" onclick="xNavSheet()">\u{1F3A8} Pastki menyu ko'rinishi</button></div>`,
+        `<div class="sheet">${t.map(([i, r]) => `<button data-gotab="${i}">${r}</button>`).join("")}<button type="button" onclick="xNavSheet()">\u{1F3A8} Pastki menyu ko'rinishi</button>${xTgKassa && isOwner() ? '<button type="button" onclick="xTgSaleToggle()">\u{1F6D2} Telegram\'da faqat Sotuv oynasi</button>' : ""}</div>`,
       );
       return;
     }
@@ -2587,6 +2587,23 @@ var xSaleOnly = (() => {
   }
 })();
 xSaleOnly && document.documentElement.classList.add("sale-only");
+/* Telegram ichida rahbar (egasi) kirsa — to'liq kassa va tanlagan pastki menyusi; sotuvchilarda faqat Sotuv qoladi.
+   Rahbar xohlasa «Ko'proq» → «Faqat Sotuv oynasi» bilan tez sotish oynasiga qaytadi (shu qurilmada eslab qolinadi). */
+var xTgKassa = xSaleOnly;
+function xTgMode() {
+  if (!xTgKassa) return;
+  let saleOnly = !isOwner() || store.get("eco.tgSaleOnly", !1);
+  if (saleOnly === xSaleOnly) return;
+  xSaleOnly = saleOnly;
+  document.documentElement.classList.toggle("sale-only", saleOnly);
+  document.documentElement.classList.toggle("tg-full", !saleOnly);
+  saleOnly && (state.tab = "sotuv");
+  typeof xNavApply == "function" && setTimeout(xNavApply, 0);
+}
+window.xTgSaleToggle = () => {
+  store.set("eco.tgSaleOnly", !store.get("eco.tgSaleOnly", !1));
+  location.reload();
+};
 // Telegram ilovasiga hodisa yuborish (SDK siz): tebranish, to'liq ekran, pastga surib yopilmaslik.
 function xTgPost(type, data) {
   if (!/tgWebAppData=/.test(location.hash) && !xTgPost.on) return;
@@ -2620,6 +2637,7 @@ function xTabOk(t) {
               : !0;
 }
 function xPermUI() {
+  xTgMode();
   xSessBadge();
   document.querySelectorAll("#tabs button[data-tab],#bnav button[data-tab]").forEach((b) => {
     b.hidden = !xTabOk(b.dataset.tab);
