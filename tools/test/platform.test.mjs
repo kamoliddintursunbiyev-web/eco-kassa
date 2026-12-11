@@ -65,6 +65,7 @@ test('sinovdan obunaga: karta → oy → tasdiq, ikki marta bosilsa bir marta uz
   assert.match(card.text, /Atir &lt;b&gt;[^]*\+998901112233[^]*bepul sinov/);
   const ask = await platformCallback(root, 'pf:ask:atir-1a2b:3');
   assert.equal(shops['atir-1a2b'].plan, 'trial');              // tasdiqsiz o'zgarmaydi
+  assert.match(ask.text, /30 \$/);                            // 3 oy × 10 $
   const go = buttons(ask)[0];
   assert.ok(go.startsWith('pf:go:atir-1a2b:3:') && go.length <= 64);
   const done = await platformCallback(root, go);
@@ -103,4 +104,12 @@ test("qoidalar: do'konlar ro'yxati va telefon yopiq, har do'kon faqat o'z qurilm
   // Do'kon bloki ichidagi har bir yo'l shu do'konga qaraydi
   for (const m of shop.matchAll(/\/databases\/\$\(db\)\/documents\/(\S+)/g)) assert.ok(m[1].startsWith('shops/$(shop)'), m[0]);
   assert.match(r, /'imgBackup','shops','signupReq','payReq'\]/);
+});
+
+test('narx hamma joyda bir xil', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { PRICE_USD } = await import('../../bot/platform.js');
+  const { LANGS } = await import('../../src/sayt/text.mjs');
+  assert.ok(readFileSync(new URL('../../src/app.js', import.meta.url), 'utf8').includes(`var PRICE_USD = ${PRICE_USD};`));
+  for (const t of Object.values(LANGS)) assert.ok(t.price.h.includes(` ${PRICE_USD} `) && t.ctaNote.includes(`$${PRICE_USD}`), t.name);
 });

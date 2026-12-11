@@ -89,6 +89,8 @@ footer .langs a[aria-current]{background:var(--green)}
 .steps h3::before{content:counter(s) ". "}
 .price,.faq{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px 64px;align-items:start;padding:clamp(52px,7vw,88px) 0}
 .price .btn{margin-top:24px}
+.ask{margin-top:14px}
+.tel{font-weight:700;white-space:nowrap}
 .faq{border-top:1px solid var(--line)}
 details{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:650;font-size:1.1rem;padding:15px 36px 15px 0;position:relative;list-style:none}

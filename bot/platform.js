@@ -1,6 +1,7 @@
 // Ko'p do'konli platforma: umumiy yordamchilar (index.js va testlar uchun).
 export const TRIAL_DAYS = 30;
 export const DAY = 864e5;
+export const PRICE_USD = 10;   // oylik obuna; src/app.js da ham shu son
 
 /** Firestore'ning shu do'kon ichidagi ko'rinishi: doc('meta/settings') → shops/<id>/meta/settings. */
 export function scoped(db, prefix) {
@@ -90,7 +91,7 @@ export async function platformCallback(root, data) {
   if (act === 'ask') {
     const d = await ref.get(); if (!d.exists) return { text: "Do'kon topilmadi." };
     const x = d.data(), from = Number(x.activeUntil) || 0;
-    return { text: `<b>${esc(x.name)}</b>\n${months} oyga uzaytiriladi: ${dateUz(extendUntil(from, months))} gacha.\n\nTo'lovni oldingizmi?`,
+    return { text: `<b>${esc(x.name)}</b>\n${months} oyga uzaytiriladi: ${dateUz(extendUntil(from, months))} gacha.\n\nTo'lov: <b>${months * PRICE_USD} $</b> (${months} × ${PRICE_USD} $). Oldingizmi?`,
       kb: { inline_keyboard: [[{ text: `✅ Ha, ${months} oyga uzaytirish`, callback_data: `pf:go:${id}:${months}:${from.toString(36)}` }],
         [{ text: "Yo'q, orqaga", callback_data: `pf:card:${id}` }]] } };
   }

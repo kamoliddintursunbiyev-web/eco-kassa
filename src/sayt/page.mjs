@@ -1,5 +1,5 @@
 // Rasmiy sayt sahifasini yasaydi: build.mjs har til uchun bir marta chaqiradi.
-import { BASE, LANGS } from "./text.mjs";
+import { BASE, LANGS, PHONE } from "./text.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const money = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
@@ -9,6 +9,7 @@ export function page(lang, css, js) {
   const t = LANGS[lang];
   const up = "../".repeat(t.path.split("/").length - 1); // sayt/ -> ../ , sayt/ru/ -> ../../
   const img = `${up}sayt/img/`, open = `${up}?new=1`, url = BASE + t.path;
+  const tel = `<a class="tel" href="tel:${PHONE.replace(/ /g, "")}">${PHONE.replace(/ /g, "\u00a0")}</a>`;
   const langs = Object.entries(LANGS)
     .map(([k, x]) => `<a href="${up}${x.path}" hreflang="${k}" lang="${k}" title="${x.name}"${k === lang ? ' aria-current="page"' : ""}>${x.short}</a>`)
     .join("");
@@ -48,11 +49,11 @@ ${Object.entries(LANGS).map(([k, x]) => `<link rel="alternate" hreflang="${k}" h
 <main id="main">
 <div class="in" id="can">${t.blocks.map(block).join("\n")}</div>
 <section class="start" id="start"><div class="in"><h2>${esc(t.start.h)}</h2><ol class="steps">${t.start.steps.map(([h, p]) => `<li><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join("")}</ol></div></section>
-<section class="in price" id="price"><h2>${esc(t.price.h)}</h2><div><p>${esc(t.price.p)}</p><a class="btn" href="${open}">${esc(t.cta)}</a></div></section>
+<section class="in price" id="price"><h2>${esc(t.price.h)}</h2><div><p>${esc(t.price.p)}</p><p class="ask">${esc(t.call)}: ${tel}</p><a class="btn" href="${open}">${esc(t.cta)}</a></div></section>
 <section class="in faq" id="faq"><h2>${esc(t.faq.h)}</h2><div>${t.faq.q.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div></section>
 </main>
 <div class="end"><div class="in"><h2>${esc(t.end)}</h2><a class="btn" href="${open}">${esc(t.cta)}</a></div></div>
-<footer><div class="in"><p>Eco Kassa. ${esc(t.foot)}</p><a href="${up}">${esc(t.enter)}</a><div class="langs" role="group" aria-label="${esc(t.langLabel)}">${langs}</div></div></footer>
+<footer><div class="in"><p>Eco Kassa. ${esc(t.foot)}</p>${tel}<a href="${up}">${esc(t.enter)}</a><div class="langs" role="group" aria-label="${esc(t.langLabel)}">${langs}</div></div></footer>
 <script type="application/json" id="demo">${JSON.stringify(t.demo).replace(/</g, "\\u003c")}</script>
 <script>${js}</script>
 </body></html>

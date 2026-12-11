@@ -2,6 +2,9 @@
 // Faqat dasturda bor imkoniyatlar yoziladi.
 export const BASE = "https://kamoliddintursunbiyev-web.github.io/eco-kassa/";
 
+// Ochiq aloqa raqami (egasi ruxsati bilan). Kassadagi nusxasi: src/app.js SALES_PHONE.
+export const PHONE = "+998 93 270 47 17";
+
 export const LANGS = {
   uz: {
     path: "sayt/", name: "O‘zbekcha", short: "O‘z",
@@ -11,7 +14,7 @@ export const LANGS = {
     nav: { can: "Imkoniyatlar", start: "Boshlash", price: "Narxi", faq: "Savollar" }, enter: "Kassaga kirish",
     h1: "Do‘koningiz hisobi bitta kassada",
     lead: "Sotuv, ombor, mijozlar qarzi va hisobot. Kompyuterda ham, telefonda ham ishlaydi. Internet uzilsa, savdo to‘xtamaydi.",
-    cta: "Do‘konni ochish", ctaNote: "30 kun bepul. Do‘kon nomi va telefon raqami yetarli.",
+    cta: "Do‘konni ochish", ctaNote: "30 kun bepul, keyin oyiga $10. Do‘kon nomi va telefon raqami yetarli.",
     demo: {
       label: "Sinab ko‘ring: narx yorlig‘ini bosing", shop: "Namuna do‘kon", empty: "Chek bo‘sh. Javondan tovar tanlang.",
       total: "Jami", sell: "Sotish", again: "Yangi chek", sold: "Sotildi. Kassada ombor qoldig‘i ham kamayadi.", cur: "so‘m", remove: "Bittasini olib tashlash",
@@ -42,7 +45,7 @@ export const LANGS = {
         ["Soting", "Brauzerda ishlaydi, o‘rnatish shart emas. Xohlasangiz, telefon ekraniga qo‘shib qo‘yasiz."],
       ],
     },
-    price: { h: "Avval 30 kun bepul ishlating", p: "Keyin davom etish uchun oylik obuna kerak bo‘ladi. Obuna tugasa, ma’lumotlaringiz o‘chmaydi: to‘lovdan keyin hammasi joyida ochiladi." },
+    price: { h: "30 kun bepul, keyin oyiga 10 AQSH dollari", p: "Obuna tugasa, ma’lumotlaringiz o‘chmaydi: to‘lovdan keyin hammasi joyida ochiladi." },
     faq: {
       h: "Ko‘p so‘raladigan savollar",
       q: [
@@ -54,7 +57,7 @@ export const LANGS = {
         ["Sotuvchi foyda va tannarxni ko‘radimi?", "Faqat siz ruxsat bersangiz. Narx, qoldiq, qaytarish va hisobotga ruxsat har bir xodim uchun alohida belgilanadi."],
       ],
     },
-    end: "Birinchi chekni bugun uring", foot: "Do‘konlar uchun kassa dasturi",
+    end: "Birinchi chekni bugun uring", call: "Savol va to‘lov bo‘yicha", foot: "Do‘konlar uchun kassa dasturi",
   },
   ru: {
     path: "sayt/ru/", name: "Русский", short: "Рус",
@@ -64,7 +67,7 @@ export const LANGS = {
     nav: { can: "Возможности", start: "Как начать", price: "Цена", faq: "Вопросы" }, enter: "Войти в кассу",
     h1: "Весь учёт магазина в одной кассе",
     lead: "Продажи, склад, долги клиентов и отчёты. Работает и на компьютере, и на телефоне. Если пропадёт интернет, торговля не остановится.",
-    cta: "Открыть магазин", ctaNote: "30 дней бесплатно. Нужны только название и телефон.",
+    cta: "Открыть магазин", ctaNote: "30 дней бесплатно, затем $10 в месяц. Нужны только название и телефон.",
     demo: {
       label: "Попробуйте: нажмите на ценник", shop: "Пример магазина", empty: "Чек пуст. Выберите товар с полки.",
       total: "Итого", sell: "Продать", again: "Новый чек", sold: "Продано. В кассе уменьшится и остаток на складе.", cur: "сум", remove: "Убрать одну штуку",
@@ -95,7 +98,7 @@ export const LANGS = {
         ["Продавайте", "Касса работает в браузере, устанавливать ничего не нужно. При желании добавьте её на экран телефона."],
       ],
     },
-    price: { h: "Сначала 30 дней бесплатно", p: "Дальше нужна ежемесячная подписка. Если она закончится, данные не удалятся: после оплаты всё откроется на прежнем месте." },
+    price: { h: "30 дней бесплатно, затем 10 долларов США в месяц", p: "Если подписка закончится, данные не удалятся: после оплаты всё откроется на прежнем месте." },
     faq: {
       h: "Частые вопросы",
       q: [
@@ -107,7 +110,7 @@ export const LANGS = {
         ["Видит ли продавец прибыль и закупочную цену?", "Только если вы разрешите. Доступ к ценам, остаткам, возвратам и отчётам настраивается для каждого сотрудника отдельно."],
       ],
     },
-    end: "Пробейте первый чек сегодня", foot: "Кассовая программа для магазинов",
+    end: "Пробейте первый чек сегодня", call: "Вопросы и оплата", foot: "Кассовая программа для магазинов",
   },
   en: {
     path: "sayt/en/", name: "English", short: "Eng",
@@ -117,7 +120,7 @@ export const LANGS = {
     nav: { can: "Features", start: "Get started", price: "Pricing", faq: "Questions" }, enter: "Sign in",
     h1: "Run your whole shop from one till",
     lead: "Sales, stock, customer debts and reports, on your computer and your phone. If the internet drops, you keep selling.",
-    cta: "Open your shop", ctaNote: "Free for 30 days. All you need is a shop name and a phone number.",
+    cta: "Open your shop", ctaNote: "Free for 30 days, then $10 a month. All you need is a shop name and a phone number.",
     demo: {
       label: "Try it: tap a price tag", shop: "Sample shop", empty: "The receipt is empty. Pick something from the shelf.",
       total: "Total", sell: "Sell", again: "New receipt", sold: "Sold. In the app, your stock goes down too.", cur: "UZS", remove: "Remove one",
@@ -148,7 +151,7 @@ export const LANGS = {
         ["Start selling", "It runs in the browser, so there is nothing to install. You can add it to your phone’s home screen."],
       ],
     },
-    price: { h: "Use it free for 30 days first", p: "After that you need a monthly subscription. If it runs out, your data is not deleted: pay, and everything opens where you left it." },
+    price: { h: "Free for 30 days, then 10 US dollars a month", p: "If your subscription runs out, your data is not deleted: pay, and everything opens where you left it." },
     faq: {
       h: "Common questions",
       q: [
@@ -160,6 +163,6 @@ export const LANGS = {
         ["Can cashiers see profit and cost prices?", "Only if you allow it. Access to prices, stock, returns and reports is set for each employee."],
       ],
     },
-    end: "Ring up your first sale today", foot: "Point of sale for shops",
+    end: "Ring up your first sale today", call: "Questions and payment", foot: "Point of sale for shops",
   },
 };

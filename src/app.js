@@ -33,6 +33,8 @@ var SHOP = (() => {
     return "";
   }
 })();
+var SALES_PHONE = "+998 93 270 47 17"; /* sayt: src/sayt/text.mjs PHONE */
+var PRICE_USD = 10; /* oylik obuna; bot/platform.js da ham shu son */
 var DEF_SHOP = SHOP ? "Do'kon" : "Eco Aroma",
   SHOP_KIND = SHOP ? "" : "kosmetika "; /* AI maslahatlari uchun */
 var rootDoc = ct,
@@ -10332,6 +10334,7 @@ function xBotPanel() {
     plan = xShopInfo && xShopInfo.plan === "paid" ? "Obuna" : "Bepul sinov";
   return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Telegram bot va obuna</h2></div><div class="panel-b" style="display:grid;gap:10px">
   <div><b>${plan}:</b> ${left == null ? "—" : left + " kun qoldi"} <span class="muted">· do'kon manzili: ?d=${esc(SHOP)}</span></div>
+  <div class="muted">Narxi: oyiga ${PRICE_USD} AQSH dollari. Aloqa: <a href="tel:${SALES_PHONE.replace(/ /g, "")}">${SALES_PHONE}</a></div>
   <div>${xPayBtn()}</div>
   <div class="muted">O'z botingizni ulang: Telegram'da @BotFather → /newbot → berilgan tokenni shu yerga qo'ying. Mijozlar botda do'koningizni ochadi, buyurtmalar sizga keladi.</div>
   <div id="xBotState" class="muted">Bot holati tekshirilmoqda…</div>
@@ -10380,7 +10383,8 @@ async function xShopCheck() {
       <div class="muted" style="margin:8px 0">${xShopInfo.blocked ? "Do'kon vaqtincha to'xtatilgan." : "Obuna muddati tugagan."} Ma'lumotlaringiz saqlanib turibdi —
       to'lovdan so'ng hammasi o'z joyida ochiladi.</div>
       <div style="margin-top:16px">${xPayBtn()}</div>
-      <div class="muted" style="margin-top:8px">So'rovdan keyin ro'yxatdagi telefoningizga bog'lanamiz. To'lov qabul qilingach, shu oyna o'zi ochiladi.</div></div>`);
+      <div class="muted" style="margin-top:8px">Narxi: oyiga ${PRICE_USD} AQSH dollari. So'rovdan keyin ro'yxatdagi telefoningizga bog'lanamiz. To'lov qabul qilingach, shu oyna o'zi ochiladi.</div>
+      <div style="margin-top:12px">Aloqa: <a href="tel:${SALES_PHONE.replace(/ /g, "")}"><b>${SALES_PHONE}</b></a></div></div>`);
     let off = fsOnSnapshot(rootDoc(fire.db, "shops", SHOP), (s) => {
       let x = s.exists() && s.data();
       x && !x.blocked && num(x.activeUntil) > Date.now() && (off && off(), location.reload());
@@ -10396,7 +10400,7 @@ function showSignup() {
   showGate(
     authForm(
       "Yangi do'kon ochish",
-      "Birinchi 30 kun bepul. Keyin oylik obuna.",
+      `Birinchi 30 kun bepul. Keyin oyiga ${PRICE_USD} AQSH dollari.`,
       '<label class="l" for="suName">Do\'kon nomi<input id="suName" class="f" maxlength="60" autocomplete="organization"></label>' +
         '<label class="l" for="suPhone">Telefon<input id="suPhone" class="f" type="tel" inputmode="tel" maxlength="20" placeholder="+998 90 123 45 67" autocomplete="tel"></label>',
       "Do'konni ochish",
