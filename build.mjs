@@ -5,6 +5,8 @@
 import fs from "fs";
 import { build, transform } from "esbuild";
 import { fileURLToPath } from "url";
+import { page } from "./src/sayt/page.mjs";
+import { LANGS } from "./src/sayt/text.mjs";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -53,3 +55,13 @@ if (!shopShell.includes("/*@STYLES*/") || !shopShell.includes("/*@BUNDLE*/")) th
 const shopHtml = shopShell.replace("/*@STYLES*/", () => shopCss).replace("/*@BUNDLE*/", () => shopCode);
 fs.writeFileSync(new URL("./shop.html", import.meta.url), shopHtml);
 console.log(`shop.html tayyor: ${(shopHtml.length / 1024).toFixed(0)} KB`);
+
+// Rasmiy sayt (uz/ru/en): src/sayt/ -> sayt/. Matnlar src/sayt/text.mjs da.
+const siteCss = (await transform(read("./src/sayt/site.css"), { loader: "css", minify: true, charset: "utf8" })).code.trim();
+const siteJs = (await transform(read("./src/sayt/site.js"), { loader: "js", minify: true, target: "es2020", charset: "utf8" })).code.trim();
+for (const [lang, t] of Object.entries(LANGS)) {
+  const dir = new URL(`./${t.path}`, import.meta.url);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(new URL("index.html", dir), page(lang, siteCss, siteJs));
+}
+console.log("sayt/ tayyor: " + Object.keys(LANGS).join(", "));

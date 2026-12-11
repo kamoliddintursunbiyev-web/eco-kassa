@@ -14,6 +14,7 @@ Ma'lumotlar Firebase (Firestore) da, internetsiz ham ishlaydi va internet qaytga
 | `index.html` | **Yig'ilgan natija** — GitHub Pages shuni ko'rsatadi. Qo'lda tahrirlanmaydi |
 | `src/shop/` | **Telegram do'kon (Mini App) kodi** — `shop.js` (ekranlar), `logic.js` (savat, qidiruv, buyurtma), `shop.css`, `shell.html` |
 | `shop.html` | Yig'ilgan do'kon — qo'lda tahrirlanmaydi (`npm run build`) |
+| `src/sayt/` | **Rasmiy sayt (uz/ru/en)** — matnlar `text.mjs` da; `npm run build` uni `sayt/` ga yig'adi (`sayt/img/` dagi rasmlar qo'lda qo'yiladi) |
 | `bot/` | Telegram bot serveri (Railway) — buyurtmalar, kunlik hisobot, tungi zaxira |
 | `firestore.rules` | Baza xavfsizlik qoidalari |
 | `sw.js`, `manifest.json` | Oflayn rejim va telefonga o'rnatish |
