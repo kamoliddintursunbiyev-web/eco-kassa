@@ -603,7 +603,7 @@ function applyTheme(n) {
     xModeIcons(),
     document.documentElement.classList.toggle("icons-line", n.icons === "line"),
     document.querySelectorAll("#bnav i[data-ico]").forEach((r) => {
-      r.innerHTML = n.icons === "line" ? svgIcon(r.dataset.ico) : r.dataset.emo;
+      r.innerHTML = n.icons === "line" || (typeof xNavStyle == "function" && xNavStyle() !== "oddiy") ? svgIcon(r.dataset.ico) : r.dataset.emo;
     }),
     document.querySelectorAll("#tabs .ti").forEach((r) => {
       r.innerHTML || (r.innerHTML = svgIcon(r.dataset.ico));
@@ -1049,7 +1049,7 @@ document.addEventListener("click", (n) => {
       ].filter((x) => xTabOk(x[0]));
       openModal(
         "Bo'limlar",
-        `<div class="sheet">${t.map(([i, r]) => `<button data-gotab="${i}">${r}</button>`).join("")}</div>`,
+        `<div class="sheet">${t.map(([i, r]) => `<button data-gotab="${i}">${r}</button>`).join("")}<button type="button" onclick="xNavSheet()">\u{1F3A8} Pastki menyu ko'rinishi</button></div>`,
       );
       return;
     }
@@ -1359,6 +1359,72 @@ window.xSideMini = () => {
 try {
   localStorage.getItem("eco.sideMini") && document.documentElement.classList.add("side-mini");
 } catch {}
+
+/* ===== Telefon pastki menyusi uslubi (har qurilmada o'zi tanlaydi; kassa, telefon ilovasi va Telegram ichida bir xil) ===== */
+var NAV_STYLES = [
+  ["oddiy", "Oddiy", "Eng yengil, arzon telefonlar uchun"],
+  ["suyuq", "Suyuq panel", "Oltin suyuqlik faol bandga oqadi"],
+  ["magnit", "Magnit dok", "Faol belgi tepaga tortiladi"],
+  ["kapsula", "Shisha kapsula", "Shaffof kapsula, oltin doira"],
+  ["segment", "Segmentli", "Siljiydigan segment"],
+  ["orbita", "Orbita", "Faol belgi atrofida halqa aylanadi"],
+  ["tomchi", "Tomchi", "Shaklini o'zgartiruvchi rangli tomchi"],
+  ["tolqin", "To'lqin", "Qorong'i panel, yorug' to'lqin"],
+  ["neon", "Kiber neon", "Neon chiziqli qora dok"],
+  ["qatlam", "Qatlamli kartalar", "Ortida kartalar, faol band ko'tariladi"],
+  ["hashamat", "Minimal hashamat", "Ingichka panel, oltin nuqta"],
+];
+function xNavStyle() {
+  try {
+    let v = localStorage.getItem("eco.nav") || "oddiy";
+    return NAV_STYLES.some((x) => x[0] === v) ? v : "oddiy";
+  } catch {
+    return "oddiy";
+  }
+}
+function xNavApply(v) {
+  v = v || xNavStyle();
+  let h = document.documentElement;
+  NAV_STYLES.forEach((x) => h.classList.remove("nav-" + x[0]));
+  h.classList.add("nav-" + v);
+  let nav = qsel("#bnav");
+  if (!nav) return;
+  // Bezakli uslublarda chiziqli belgilar (emoji o'rniga)
+  nav.querySelectorAll("i[data-ico]").forEach((r) => {
+    v !== "oddiy" ? (r.innerHTML = svgIcon(r.dataset.ico)) : document.documentElement.classList.contains("icons-line") || (r.innerHTML = r.dataset.emo);
+  });
+  nav.querySelector(".nv-ind") || nav.insertAdjacentHTML("afterbegin", '<span class="nv-ind" aria-hidden="true"></span>');
+  xNavInd();
+}
+function xNavInd() {
+  let nav = qsel("#bnav"),
+    ind = nav && nav.querySelector(".nv-ind"),
+    b = nav && nav.querySelector('button[aria-selected="true"]:not([hidden])');
+  if (!ind || !b) return;
+  nav.style.setProperty("--x", b.offsetLeft + "px");
+  nav.style.setProperty("--w", b.offsetWidth + "px");
+}
+window.xNavSheet = () => openModal("Pastki menyu ko'rinishi", xNavPanel().replace('style="max-width:640px;margin-top:14px"', ""));
+window.xNavSet = (v) => {
+  try {
+    localStorage.setItem("eco.nav", v);
+  } catch {}
+  xNavApply(v);
+  document.querySelectorAll(".navpick button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nav === v)));
+  toast("Pastki menyu: " + (NAV_STYLES.find((x) => x[0] === v) || [, ""])[1]);
+};
+function xNavPanel() {
+  let cur = xNavStyle();
+  return `<div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Telefondagi pastki menyu</h2></div><div class="panel-b" style="display:grid;gap:10px">
+   <div class="muted">Telefonda pastdagi menyu ko'rinishini tanlang. Tanlov shu qurilmada saqlanadi, har bir xodim o'zi uchun tanlaydi.</div>
+   <div class="navpick">${NAV_STYLES.map(([k, t, d]) => `<button type="button" data-nav="${k}" aria-pressed="${k === cur}" onclick="xNavSet('${k}')">${t}<small>${d}</small></button>`).join("")}</div></div></div>`;
+}
+(() => {
+  xNavApply();
+  let nav = qsel("#bnav");
+  nav && new MutationObserver(xNavInd).observe(nav, { subtree: !0, attributes: !0, attributeFilter: ["aria-selected", "hidden"] });
+  window.addEventListener("resize", xNavInd);
+})();
 function pageHome() {
   let n = periodRange(state.bp || "1"),
     e = 864e5,
@@ -8778,6 +8844,7 @@ function pageSettings() {
    <div><button class="btn primary" data-act="savesettings">Saqlash</button></div>
   </div></div>
   ${themeSettingsHtml()}
+  ${xNavPanel()}
   ${SHOP ? xBotPanel() : ""}
   <div class="panel" style="max-width:640px;margin-top:14px"><div class="panel-h"><h2>Xodimlar (login va parol)</h2><span class="spacer"></span><button class="btn sm primary" data-act="addstaff">+ Yangi profil</button></div>
    <div class="tbl-wrap"><table class="t"><thead><tr><th>Ism</th><th>Login</th><th>Roli</th><th></th></tr></thead><tbody>
