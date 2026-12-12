@@ -37,7 +37,7 @@ const dateUz = ts => new Date(ts).toLocaleDateString('ru-RU', { timeZone: 'Asia/
 export const SITE_URL = 'https://kamoliddintursunbiyev-web.github.io/eco-kassa/sayt/';
 const phoneOf = async (root, id, card) => card.phone
   || ((await root.doc(`shops/${id}/private/owner`).get()).data() || {}).phone || '';
-const stateOf = x => (x.blocked ? '⛔ to\'xtatilgan' : daysLeft(x.activeUntil) ? `${daysLeft(x.activeUntil)} kun qoldi` : '🔴 muddati tugagan');
+const stateOf = x => (x.pending ? '🕓 tasdiq kutmoqda' : x.blocked ? '⛔ to\'xtatilgan' : daysLeft(x.activeUntil) ? `${daysLeft(x.activeUntil)} kun qoldi` : '🔴 muddati tugagan');
 
 /** Eslatma bosqichi: 'soon' — 3 kun va undan kam qoldi, 'over' — tugadi, '' — hali erta yoki to'xtatilgan. */
 export function remindStage(card, now = Date.now()) {
@@ -82,9 +82,12 @@ export async function platformCallback(root, data) {
   if (act === 'card') return shopCard(root, id);
   const ref = root.doc(`shops/${id}`);
   if (act === 'off' || act === 'on') {
-    if (!(await ref.get()).exists) return { text: "Do'kon topilmadi." };
-    await ref.update({ blocked: act === 'off' });
-    return shopCard(root, id, act === 'off' ? "⛔ To'xtatildi. Ma'lumotlari saqlanib turadi." : '✅ Qayta ochildi.');
+    const d = await ref.get();
+    if (!d.exists) return { text: "Do'kon topilmadi." };
+    const pending = act === 'on' && d.data().pending;
+    // Tasdiq kutgan do'kon: sinov muddati tasdiqlangan kundan boshlanadi.
+    await ref.update(pending ? { blocked: false, pending: false, activeUntil: Date.now() + TRIAL_DAYS * DAY } : { blocked: act === 'off' });
+    return shopCard(root, id, act === 'off' ? "⛔ To'xtatildi. Ma'lumotlari saqlanib turadi." : pending ? `✅ Tasdiqlandi: ${TRIAL_DAYS} kun bepul.` : '✅ Qayta ochildi.');
   }
   const months = Number(arg);
   if (![1, 3, 6, 12].includes(months)) return null;
@@ -125,7 +128,11 @@ export async function platformCommand(root, text) {
   const ref = root.doc(`shops/${id}`), d = await ref.get();
   if (!d.exists) return `«${esc(id)}» topilmadi. Ro'yxat: /dokonlar`;
   if (cmd === '/bloklash') { await ref.update({ blocked: true }); return `⛔ ${esc(d.data().name)} bloklandi.`; }
-  if (cmd === '/ochish') { await ref.update({ blocked: false }); return `✅ ${esc(d.data().name)} qayta ochildi.`; }
+  if (cmd === '/ochish') {
+    const pending = d.data().pending;
+    await ref.update(pending ? { blocked: false, pending: false, activeUntil: Date.now() + TRIAL_DAYS * DAY } : { blocked: false });
+    return `✅ ${esc(d.data().name)} ${pending ? 'tasdiqlandi' : 'qayta ochildi'}.`;
+  }
   const months = Number(String(arg || '1').replace(',', '.'));
   if (!(months > 0 && months <= 24)) return 'Oy sonini 1–24 oralig\'ida yozing: /uzaytir <id> 1';
   const until = extendUntil(d.data().activeUntil, months);

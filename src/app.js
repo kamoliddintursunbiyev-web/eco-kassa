@@ -10812,6 +10812,17 @@ async function xShopCheck() {
   } catch {}
   document.title = (xShopInfo.name || "Do'kon") + " · Eco Kassa";
   state.settings.shopName = xShopInfo.name || state.settings.shopName;
+  if (xShopInfo.pending) {
+    /* Yangi do'kon: platforma egasi tasdiqlagach ochiladi (SIGNUP_MODE=approve) */
+    showGate(`<div class="lock"><h1>${esc(xShopInfo.name || "Do'kon")}</h1>
+      <div class="muted" style="margin:8px 0">Do'koningiz tasdiqlanishini kutmoqda. Tasdiqlangach, 30 kunlik bepul muddat boshlanadi va shu oyna o'zi ochiladi.</div>
+      <div style="margin-top:12px">Aloqa: <a href="tel:${SALES_PHONE.replace(/ /g, "")}"><b>${SALES_PHONE}</b></a></div></div>`);
+    let off = fsOnSnapshot(rootDoc(fire.db, "shops", SHOP), (s) => {
+      let x = s.exists() && s.data();
+      x && !x.pending && !x.blocked && num(x.activeUntil) > Date.now() && (off && off(), location.reload());
+    }, () => {});
+    return !1;
+  }
   if (xShopInfo.blocked || num(xShopInfo.activeUntil) < Date.now()) {
     showGate(`<div class="lock"><h1>${esc(xShopInfo.name || "Do'kon")}</h1>
       <div class="muted" style="margin:8px 0">${xShopInfo.blocked ? "Kassa vaqtincha to'xtatilgan." : xShopInfo.plan === "paid" ? "Obuna muddati tugagan, kassa yopildi." : "30 kunlik bepul sinov tugadi, kassa yopildi."} Ma'lumotlaringiz saqlanib turibdi —
