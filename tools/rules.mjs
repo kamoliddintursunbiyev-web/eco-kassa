@@ -23,9 +23,6 @@ shop = must(shop, 'function isDevice() {\n      return request.auth != null').re
 shop = must(shop, "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner);").replace(
   "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner);",
   "&& !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner)\n        && request.auth.uid == shopDoc().get('ownerDevice', '');");
-shop = must(shop, "allow read: if isOwner() || can('addProd') || can('editProd');").replace(
-  "allow read: if isOwner() || can('addProd') || can('editProd');",
-  "allow read: if d != 'bot' && (isOwner() || can('addProd') || can('editProd'));");
 // Ichki (do'kon) qamrovdagi funksiyalar tashqi bilan bir xil nomda bo'lmasin — oxiriga «S» qo'shiladi.
 for (const name of [...new Set([...shop.matchAll(/function (\w+)\(/g)].map(m => m[1]))])
   shop = shop.replace(new RegExp(`\\b${name}\\(`, 'g'), `${name}S(`);
@@ -59,10 +56,21 @@ const out = `${base.slice(0, start)}${rootBody}
     }
     // Do'kon kartasi (nom, muddat): manzilini bilgan o'qiydi, ro'yxatini hech kim ololmaydi. Faqat server yozadi.
     // Egasining telefoni bu yerda EMAS — shops/{shop}/private/owner da.
+    // Platforma egasi (asosiy do'kon rahbari, tizimga kirgan): hamma do'konlar ro'yxatini ko'radi,
+    // bloklaydi/ochadi va to'lovdan keyin muddatni uzaytiradi. Boshqa maydonlarga tegolmaydi.
     match /shops/{shop} {
       allow get: if true;
-      allow list: if false;
-      allow write: if false;
+      allow list: if isOwner();
+      allow create, delete: if false;
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'activeUntil', 'plan', 'paidAt', 'paidBy'])
+        && request.resource.data.get('activeUntil', 0) is number
+        && request.resource.data.get('plan', 'trial') in ['trial', 'paid']
+        && request.resource.data.get('blocked', false) is bool;
+      // Egasining telefoni: faqat platforma egasi o'qiydi.
+      match /private/owner {
+        allow get: if isOwner();
+      }
 ${indent(shop)}
     }
 ${base.slice(end)}`;

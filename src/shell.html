@@ -4,14 +4,14 @@
 <meta name="description" content="Eco Aroma do'koni: kassa, ombor, mijozlar, qarzlar, keshbek va rahbar paneli">
 <meta property="og:title" content="Eco Aroma Kassa"><meta property="og:description" content="Do'kon boshqaruvi: kassa, ombor, mijozlar va hisobotlar">
 <meta property="og:image" content="https://kamoliddintursunbiyev-web.github.io/eco-kassa/og.png"><meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#22392f"><link rel="preload" href="fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0c0a07"><link rel="preload" href="fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>/*@STYLES*/</style>
 <style id="themeVars"></style>
 </head><body>
 
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="drop brandmark" aria-hidden="true"></span><span id="shopName">Eco Aroma</span> <small>kassa</small></div>
+  <div class="brand"><span class="drop brandmark" aria-hidden="true"></span><span id="shopName">Eco Aroma</span> <small>kassa</small><button class="sidetog" type="button" onclick="xSideMini()" aria-label="Menyuni yig'ish yoki ochish" title="Menyuni yig'ish">‹</button></div>
   <div class="clock" id="clock">--:--</div>
   <div class="who"><span id="whoName">—</span><small id="whoRole"></small></div>
   <nav class="tabs" role="tablist" id="tabs">
@@ -26,6 +26,7 @@
     <button role="tab" data-tab="kassa"><span class="ti" data-ico="cash"></span>Kassa va xarajatlar</button>
     <button role="tab" data-tab="marketing" data-owner><span class="ti" data-ico="gift"></span>Aksiya va mijozlar</button>
     <button role="tab" data-tab="tahlil" data-owner><span class="ti" data-ico="trend"></span>Tahlil</button>
+    <button role="tab" data-tab="platforma" data-owner hidden><span class="ti" data-ico="users"></span>Platforma: do'konlar</button>
     <button role="tab" data-tab="sozlama" data-owner><span class="ti" data-ico="gear"></span>Sozlamalar va zaxira</button>
   </nav>
   <div class="box">Bugungi savdo<b class="num" id="todaySum">0</b><span id="todayCnt">0 ta chek</span></div>
