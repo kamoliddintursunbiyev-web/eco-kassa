@@ -273,7 +273,8 @@ service cloud.firestore {
     match /signupReq/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'phone', 'ts'])
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'ts', 'claim'])
+        && (!('claim' in request.resource.data) || (request.resource.data.claim is string && request.resource.data.claim.size() <= 100))
         && request.resource.data.name is string && request.resource.data.name.size() <= 60
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
       allow update, delete: if false;

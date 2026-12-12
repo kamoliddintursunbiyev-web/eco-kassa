@@ -2,10 +2,13 @@
 //   • Asosiy do'kon (Eco Aroma): Firestore ildizidagi ma'lumotlar, BOT_TOKEN boti.
 //   • Yangi do'konlar: shops/<id>/... — har biri o'z ma'lumoti, o'z xodimlari va (ulansa) o'z Telegram boti.
 //   • Do'kon ochish: kassa signupReq/<qurilma> yozadi → server tekshiradi va do'kon yaratadi (30 kun bepul).
-// Muhit: BOT_TOKEN, FIREBASE_SA, SHOP_URL, KASSA_URL (ixtiyoriy), PLATFORM_ADMINS (to'lovni uzaytiruvchi Telegram ID'lar).
+// Muhit: BOT_TOKEN, FIREBASE_SA, SHOP_URL, KASSA_URL (ixtiyoriy), PLATFORM_ADMINS (to'lovni uzaytiruvchi Telegram ID'lar),
+//   SIGNUP_MODE (approve — yangi do'kon egasi tasdiqlagach ochiladi, standart; open — darhol 30 kun bepul),
+//   HUB_KEY (yagona boshqaruv paneli uchun maxfiy kalit, Eco botdagi bilan bir xil) va PORT (Railway beradi).
 import admin from 'firebase-admin';
 import { randomBytes } from 'node:crypto';
 import { syncShop } from './market.js';
+import { startHub, redeemClaim } from './hub.js';
 import { scoped, slug, validateSignup, platformCommand, platformCallback, shopsKeyboard, shopCard, remindStage, daysLeft } from './platform.js';
 
 const SA = (process.env.FIREBASE_SA || '').trim();
@@ -81,25 +84,34 @@ const signupTimes = new Map();
 async function handleSignup(doc) {
   const r = doc.data() || {}, uid = doc.id;
   if (r.result) return;
+  if (r.claim) {   // egasi paneldan ochib yuborgan do'konni qabul qilish
+    const result = await redeemClaim(root, uid, r.claim);
+    await doc.ref.set({ result }, { merge: true });
+    if (result.ok) notifyPlatform(`🤝 Do'kon egasi havolani ochdi va qabul qildi: <b>${result.shop}</b>`);
+    return;
+  }
   const now = Date.now(), recent = (signupTimes.get(uid) || []).filter(t => now - t < 3600e3);
   if (recent.length >= 3) return doc.ref.set({ result: { ok: false, error: "Bir soatda ko'pi bilan 3 ta do'kon ochiladi." } }, { merge: true });
   const error = validateSignup(r);
   if (error) return doc.ref.set({ result: { ok: false, error } }, { merge: true });
   let id = slug(r.name);
   while ((await root.doc(`shops/${id}`).get()).exists) id = `${slug(r.name)}-${randomBytes(2).toString('hex')}`;
+  const approve = String(process.env.SIGNUP_MODE || 'approve').toLowerCase() !== 'open';
   const batch = root.batch();
   batch.set(root.doc(`shops/${id}`), {
     name: String(r.name).trim(), created: now,
     activeUntil: now + TRIAL_DAYS * DAY, plan: 'trial', ownerDevice: uid,
+    ...(approve ? { pending: true, blocked: true } : {}),
   });
   // Telefon kartada emas: kartani do'kon manzilini bilgan har kim o'qiy oladi.
   batch.set(root.doc(`shops/${id}/private/owner`), { phone: String(r.phone).trim(), ts: now });
-  batch.set(doc.ref, { result: { ok: true, shop: id } }, { merge: true });
+  batch.set(doc.ref, { result: { ok: true, shop: id, ...(approve ? { pending: true } : {}) } }, { merge: true });
   await batch.commit();
   recent.push(now); signupTimes.set(uid, recent);
   console.log(`Yangi do'kon ochildi: ${id} (${r.name})`);
-  notifyPlatform(`🆕 Yangi do'kon: <b>${String(r.name).replace(/[<>&]/g, '')}</b> (${id})\nTelefon: ${String(r.phone).replace(/[<>&]/g, '')}\nBepul muddat: ${TRIAL_DAYS} kun`,
-    { inline_keyboard: [[{ text: "🏪 Do'konni ochish", callback_data: `pf:card:${id}` }]] });
+  notifyPlatform(`🆕 Yangi do'kon${approve ? ' — tasdiqingizni kutmoqda' : ''}: <b>${String(r.name).replace(/[<>&]/g, '')}</b> (${id})\nTelefon: ${String(r.phone).replace(/[<>&]/g, '')}\nBepul muddat: ${TRIAL_DAYS} kun${approve ? ' (tasdiqlangan kundan)' : ''}`,
+    { inline_keyboard: [approve ? [{ text: '✅ Tasdiqlash', callback_data: `pf:on:${id}` }, { text: "🏪 Kartasi", callback_data: `pf:card:${id}` }]
+      : [{ text: "🏪 Do'konni ochish", callback_data: `pf:card:${id}` }]] });
 }
 
 // Platforma egasiga xabar (asosiy bot orqali)
@@ -208,7 +220,9 @@ root.collection('shops').onSnapshot(snap => {
       // Muddat uzaytirilsa (botdagi tugma yoki kassadagi Platforma bo'limi) — do'kon egasiga xabar.
       if (prev && Number(next.activeUntil) > (Number(prev.activeUntil) || 0) && next.paidAt && next.paidAt !== prev.paidAt)
         notifyShop(id, `✅ Obunangiz uzaytirildi: ${day(next.activeUntil)} gacha. Rahmat!`).catch(e => console.error('obuna xabari', e.message));
-      if (prev && prev.blocked !== next.blocked)
+      if (prev && prev.pending && !next.pending)
+        notifyShop(id, `✅ Do'koningiz tasdiqlandi. ${TRIAL_DAYS} kun bepul ishlating!`).catch(e => console.error('tasdiq xabari', e.message));
+      else if (prev && prev.blocked !== next.blocked)
         notifyShop(id, next.blocked ? "⛔ Eco Kassa vaqtincha to'xtatildi. Ma'lumotlaringiz saqlanib turibdi. Savollar bo'yicha: " + SALES_PHONE
           : '✅ Eco Kassa qayta ochildi. Ishni davom ettirishingiz mumkin.').catch(e => console.error('blok xabari', e.message));
       cards.set(id, next); applyCard(id, next);
@@ -225,3 +239,5 @@ root.collection('shops').onSnapshot(snap => {
     }, e => console.error(`[${id}] bot listener`, e.message));
   }
 }, e => console.error('shops listener', e.message));
+// Yagona boshqaruv paneli (Eco bot) uchun API — faqat HUB_KEY qo'yilgan bo'lsa.
+startHub(root, { siteUrl: KASSA_URL });
