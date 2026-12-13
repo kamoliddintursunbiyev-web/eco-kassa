@@ -75,9 +75,9 @@ service cloud.firestore {
       allow read: if false;
       allow create: if request.auth != null && d == 'owner'
         && !exists(/databases/$(db)/documents/secret/owner);
-      // Qurilma ulash parolini faqat rahbar almashtiradi.
-      allow update: if d == 'owner' && (isOwner()
-        || (request.auth != null && resource.data.get('reset', false) == true && !('reset' in request.resource.data)));
+      // Qurilma ulash parolini faqat rahbar almashtiradi. (Eski «reset» yo'li olib tashlandi: uni hech kim yozmaydi,
+      // ochiq qolsa esa begona qurilma parolni almashtirishi mumkin edi.)
+      allow update: if d == 'owner' && isOwner();
       allow delete: if false;
     }
     // Qurilma faqat rahbar paroli bilan ulanadi.
@@ -159,8 +159,13 @@ service cloud.firestore {
     // ---------- Savdo ----------
     match /sales/{id} {
       allow read: if isDevice();
+      // Login'siz ham sotish mumkin (bot ishlamasa savdo to'xtamasin), lekin chek to'g'ri tuzilgan bo'lishi shart:
+      // summa va keshbek son, manfiy emas, keshbek summadan oshmaydi, tovarlar ro'yxati bo'sh emas.
       allow create: if isDevice()
-        && request.resource.data.get('cbEarned', 0) <= request.resource.data.get('total', 0);
+        && nd().get('total', -1) is number && nd().get('total', -1) >= 0 && nd().get('total', -1) < 1000000000000
+        && nd().get('cbEarned', 0) is number && nd().get('cbEarned', 0) >= 0
+        && nd().get('cbEarned', 0) <= nd().get('total', -1)
+        && nd().get('items', []) is list && nd().get('items', []).size() > 0 && nd().get('items', []).size() <= 500;
       allow update: if can('ret') && onlyChanged(['ret','retSum','retFull']);
       allow delete: if false;
     }
@@ -237,7 +242,9 @@ service cloud.firestore {
       // Faqat tizimga kirgan xodim (bot tasdiqlagan sessiya) to'lov yoza oladi: loginsiz qurilma mijoz qarzini kamaytira olmaydi.
       allow create: if isDevice() && liveSess()
         && request.resource.data.get('kind', '') in ['client', 'supplier']
-        && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0;
+        && request.resource.data.get('refId', '') is string && request.resource.data.get('refId', '') != ''
+        && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0
+        && request.resource.data.get('amount', 0) < 1000000000000;
       allow update: if isOwner();
       allow delete: if false;
     }
@@ -382,9 +389,9 @@ service cloud.firestore {
         allow create: if request.auth != null && d == 'owner'
           && !exists(/databases/$(db)/documents/shops/$(shop)/secret/owner)
           && request.auth.uid == shopDocS().get('ownerDevice', '');
-        // Qurilma ulash parolini faqat rahbar almashtiradi.
-        allow update: if d == 'owner' && (isOwnerS()
-          || (request.auth != null && resource.data.get('reset', false) == true && !('reset' in request.resource.data)));
+        // Qurilma ulash parolini faqat rahbar almashtiradi. (Eski «reset» yo'li olib tashlandi: uni hech kim yozmaydi,
+        // ochiq qolsa esa begona qurilma parolni almashtirishi mumkin edi.)
+        allow update: if d == 'owner' && isOwnerS();
         allow delete: if false;
       }
       // Qurilma faqat rahbar paroli bilan ulanadi.
@@ -466,8 +473,13 @@ service cloud.firestore {
       // ---------- Savdo ----------
       match /sales/{id} {
         allow read: if isDeviceS();
+        // Login'siz ham sotish mumkin (bot ishlamasa savdo to'xtamasin), lekin chek to'g'ri tuzilgan bo'lishi shart:
+        // summa va keshbek son, manfiy emas, keshbek summadan oshmaydi, tovarlar ro'yxati bo'sh emas.
         allow create: if isDeviceS()
-          && request.resource.data.get('cbEarned', 0) <= request.resource.data.get('total', 0);
+          && ndS().get('total', -1) is number && ndS().get('total', -1) >= 0 && ndS().get('total', -1) < 1000000000000
+          && ndS().get('cbEarned', 0) is number && ndS().get('cbEarned', 0) >= 0
+          && ndS().get('cbEarned', 0) <= ndS().get('total', -1)
+          && ndS().get('items', []) is list && ndS().get('items', []).size() > 0 && ndS().get('items', []).size() <= 500;
         allow update: if canS('ret') && onlyChangedS(['ret','retSum','retFull']);
         allow delete: if false;
       }
@@ -544,7 +556,9 @@ service cloud.firestore {
         // Faqat tizimga kirgan xodim (bot tasdiqlagan sessiya) to'lov yoza oladi: loginsiz qurilma mijoz qarzini kamaytira olmaydi.
         allow create: if isDeviceS() && liveSessS()
           && request.resource.data.get('kind', '') in ['client', 'supplier']
-          && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0;
+          && request.resource.data.get('refId', '') is string && request.resource.data.get('refId', '') != ''
+          && request.resource.data.get('amount', 0) is number && request.resource.data.get('amount', 0) > 0
+          && request.resource.data.get('amount', 0) < 1000000000000;
         allow update: if isOwnerS();
         allow delete: if false;
       }
