@@ -943,8 +943,14 @@ async function yT(n) {
       bcs(p)
         .map((b) => c.find((y) => hasBc(y, b)))
         .find(Boolean) || c.find((y) => (y.name || "").trim().toLowerCase() === p.name.toLowerCase()),
-    h = o.filter(l),
-    f = o.filter((p) => !l(p));
+    // Fayl ichida bir tovar ikki qatorda bo'lsa — ikkinchisi yangi tovar emas, birinchisini yangilaydi.
+    upd = o.map((p) => {
+      let m = l(p);
+      m || c.push({ id: "", name: p.name, barcode: p.barcode, barcodes: p.barcodes || [] });
+      return !!m;
+    }),
+    h = o.filter((p, i) => upd[i]),
+    f = o.filter((p, i) => !upd[i]);
   ((state._imp2 = {
     items: o,
     add: f.length,
@@ -958,7 +964,7 @@ async function yT(n) {
      .slice(0, 50)
      .map(
        (p) =>
-         `<tr><td>${esc(p.name)}</td><td class="num">${esc(p.barcode)}</td><td class="r num">${p.price == null ? "\u2014" : money(p.price)}</td><td class="r num">${p.qty == null ? "\u2014" : money(p.qty)}</td><td>${l(p) ? '<span class="pill">yangilanadi</span>' : '<span class="pill ok">yangi</span>'}</td></tr>`,
+         `<tr><td>${esc(p.name)}</td><td class="num">${esc(p.barcode)}</td><td class="r num">${p.price == null ? "\u2014" : money(p.price)}</td><td class="r num">${p.qty == null ? "\u2014" : money(p.qty)}</td><td>${upd[o.indexOf(p)] ? '<span class="pill">yangilanadi</span>' : '<span class="pill ok">yangi</span>'}</td></tr>`,
      )
      .join("")}</tbody></table></div>`,
       '<button class="btn" data-close="x">Bekor qilish</button><button class="btn primary" data-act="doimport2">Yuklash</button>',
@@ -998,6 +1004,7 @@ async function vT() {
         Object.keys(o).length && (await dbUpdate("products", s.id, o)));
     } else {
       let o = newId();
+      e.push({ id: o, name: r.name, barcode: r.barcode, barcodes: r.barcodes || [], qty: r.qty || 0 });
       (await dbSet("products", o, {
         name: r.name,
         barcode: r.barcode,
@@ -4553,6 +4560,43 @@ function bcMerge(s, r, o) {
   if (!s.barcode) o.barcode = nw.shift();
   if (nw.length) o.barcodes = [...(s.barcodes || []), ...nw];
 }
+/* @dup-start — bot/dup.js bilan bir xil qoida (tools/test/dup.test.mjs solishtiradi) */
+function prodDupOf(codes, exceptId) {
+  let want = [...new Set((codes || []).map((c) => String(c || "").trim()).filter(Boolean))];
+  for (let c of want) {
+    let p = activeProducts().find((x) => x.id !== exceptId && hasBc(x, c));
+    if (p) return { code: c, product: p };
+  }
+  return null;
+}
+function prodNameKey(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[\u02BB\u02BC'`\u2018\u2019"\u00AB\u00BB]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+function prodNameTwin(name, exceptId) {
+  let k = prodNameKey(name);
+  if (k.length < 3) return null;
+  return activeProducts().find((x) => x.id !== exceptId && prodNameKey(x.name) === k) || null;
+}
+/* @dup-end */
+function mpDupHint() {
+  let box = qsel("#mpBarDup"),
+    inp = qsel("#mpBar");
+  if (!box || !inp) return null;
+  let hit = prodDupOf([inp.value], state.mpBarsPid);
+  box.innerHTML = hit
+    ? `\u26D4 <b>Bu tovar bor:</b> \xAB${esc(hit.product.name)}\xBB \xB7 qoldiq ${money(num(hit.product.qty))} dona \u2014 qayta qo'shilmaydi. Yangi kelganini \xABKirim\xBB qiling. <button type="button" class="btn sm" data-x="mpdupopen" data-pid="${esc(hit.product.id)}">Shu tovarni ochish</button>`
+    : "";
+  box.hidden = !hit;
+  return hit;
+}
+document.addEventListener("input", (n) => {
+  n.target && n.target.id === "mpBar" && mpDupHint();
+});
 function mpBarsChips() {
   return (
     (state.mpBars || [])
@@ -6904,6 +6948,11 @@ document.addEventListener("click", (n) => {
     xQzCertDownload();
     return;
   }
+  if (a === "mpdupopen") {
+    let p = state.products[b.dataset.pid];
+    p && (xCan("editProd") ? jy(p) : toast("Bu tovar bor: " + p.name));
+    return;
+  }
   if (a === "mpcode") {
     let i = qsel("#mpBar");
     if (!i) return;
@@ -8914,7 +8963,7 @@ function jy(n) {
     <div class="imgedit"><span id="mpImgBox">${n.img ? `<img src="${n.img}" alt="">` : `<span class="ph">Rasm yo'q</span>`}</span>
       <span style="display:grid;gap:6px"><label class="btn" for="mpImg" style="display:inline-block;text-align:center">\u{1F4F7} Rasm olish / tanlash<input type="file" id="mpImg" accept="image/*" hidden></label><button type="button" class="btn sm" data-act="mpimgdel">Rasmni olib tashlash</button>${xImgTools()}</span></div><div id="mpAi" style="grid-column:1/-1" hidden></div>
     <label class="l" for="mpName" style="grid-column:1/-1">Nomi<input id="mpName" class="f" value="${esc(n.name || "")}"></label>
-    <label class="l" for="mpBar">Shtrix-kod<span class="inrow"><input id="mpBar" class="f num" value="${esc(n.barcode || "")}" placeholder="Skanerlang">${hasCamScanner() ? `<button type="button" class="btn sm" data-act="mpbarcam" aria-label="Kamera bilan o'qish">\u{1F4F7}</button>` : ""}<button type="button" class="btn sm" data-x="mpcode" title="Kodi yo'q tovarga kassa o'zi kod beradi">\u{1F522} Kod berish</button></span><span class="muted" style="font-size:12px;font-weight:400">Bo'sh qolsa, saqlashda kassa o'zi kod beradi</span></label>
+    <label class="l" for="mpBar">Shtrix-kod<span class="inrow"><input id="mpBar" class="f num" value="${esc(n.barcode || "")}" placeholder="Skanerlang">${hasCamScanner() ? `<button type="button" class="btn sm" data-act="mpbarcam" aria-label="Kamera bilan o'qish">\u{1F4F7}</button>` : ""}<button type="button" class="btn sm" data-x="mpcode" title="Kodi yo'q tovarga kassa o'zi kod beradi">\u{1F522} Kod berish</button></span><span class="muted" style="font-size:12px;font-weight:400">Bo'sh qolsa, saqlashda kassa o'zi kod beradi</span><span id="mpBarDup" role="alert" style="font-size:13px;font-weight:400;color:var(--danger,#c62828)" hidden></span></label>
     <div style="grid-column:1/-1"><div class="l">Qo'shimcha shtrix-kodlar <span class="muted" style="font-weight:400">— shu tovar boshqa zavodda ishlab chiqarilgan bo'lsa</span></div><div id="mpBarsBox" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${mpBarsChips()}</div><span class="inrow"><input id="mpBarAdd" class="f num" placeholder="Skanerlang yoki yozib Enter bosing" autocomplete="off"><button type="button" class="btn sm" data-mpbar="add">+ Qo'shish</button>${hasCamScanner() ? '<button type="button" class="btn sm" data-mpbar="cam" aria-label="Kamera bilan o\'qish">\u{1F4F7}</button>' : ""}</span></div>
     <label class="l" for="mpCat">Toifa<input id="mpCat" class="f" value="${esc(n.cat || "")}" placeholder="Atir, gel, kosmetika\u2026"></label>
     ${xCan("seeCost") ? `<label class="l" for="mpCost">Kirim narxi<input id="mpCost" class="f num" value="${n.cost ?? ""}" inputmode="numeric"></label>` : `<input type="hidden" id="mpCost" value="${n.cost ?? ""}">`}
@@ -9555,6 +9604,22 @@ document.addEventListener("click", async (n) => {
       return;
     }
     if (xDeny(t.savep ? "editProd" : "addProd")) return;
+    let dupHit = prodDupOf([qsel("#mpBar").value, ...mpBarsFinal()], t.savep || "");
+    if (dupHit) {
+      mpDupHint();
+      toast(
+        t.savep
+          ? `\u26D4 ${dupHit.code} kodi \xAB${dupHit.product.name}\xBB tovarida bor`
+          : `\u26D4 Bu tovar bor: \xAB${dupHit.product.name}\xBB \u2014 qayta qo'shilmaydi. Yangi kelganini \xABKirim\xBB qiling`,
+      );
+      return;
+    }
+    let twin = !t.savep && prodNameTwin(r, "");
+    if (twin && e.dataset.twin !== "1") {
+      ((e.dataset.twin = "1"), (e.textContent = "Baribir saqlash"));
+      toast(`\u26A0\uFE0F Shu nomli tovar bor: \xAB${twin.name}\xBB. Boshqa tovar bo'lsa \u2014 yana bosing`);
+      return;
+    }
     let s = {
         name: r,
         barcode: xAutoCode(qsel("#mpBar").value, mpBarsFinal()),
@@ -9777,7 +9842,7 @@ document.addEventListener("click", async (n) => {
   else if (i === "mpbarcam")
     camScan((r) => {
       let s = qsel("#mpBar");
-      (s && (s.value = r), toast("Shtrix-kod: " + r));
+      (s && (s.value = r), mpDupHint() || toast("Shtrix-kod: " + r));
     });
   else if (i === "mpimgdel") {
     state.mpImg = "";

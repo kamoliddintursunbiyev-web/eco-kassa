@@ -12,6 +12,7 @@ const admin = globalThis.__ECO.admin;
 const { initNewProd, npStart, npMessage, npCallback, NP_BTN } = await import('./newprod.js' + Q);
 const { initExpense, exStart, exMessage, exCallback, exCancel, EX_BTN } = await import('./expense.js' + Q);
 const { initOrders, ORD_BTN } = await import('./orders.js' + Q);
+import { codesOf, newcomerDup, dupGroups, dupReport, productsCsv } from './dup.js';
 
 const TOKEN = ((CFG.token || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
 const SHOP_URL = CFG.shopUrl;
@@ -238,7 +239,7 @@ async function onMessage(m) {
 
   // ----- Rahbar bo'lib ulanish -----
   if (text === '/rahbar') {
-    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n💳 Kassa — savdo qilish (pastdagi tugma yoki menyu)\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
+    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n💳 Kassa — savdo qilish (pastdagi tugma yoki menyu)\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/tovarlar — barcha tovarlar ro\'yxati (Excel fayl)\n/takror — bir xil shtrix-kodli tovarlar\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
     await db.doc(`tgUsers/${from.id}`).set({ adminStep: 'login' }, { merge: true });
     return send(chat, "🔐 Kassadagi <b>rahbar loginini</b> yozing:");
   }
@@ -277,6 +278,8 @@ async function onMessage(m) {
     if (text === B.week || text === '/hafta') return send(chat, await weekReport(), adminKb);
     if (text === B.stock || text === '/ombor') return send(chat, await stockReport(), adminKb);
     if (text === B.debtors || text === '/qarzdorlar') return send(chat, await debtorsReport(), adminKb);
+    if (text === '/takror') return send(chat, dupReport(dupGroups(await allProducts()), { esc, money, LINE }), adminKb);
+    if (text === '/tovarlar') return sendProductList(chat);
     if (text === '/oylik') { const t = new Date(Date.now() + 5 * 3600e3); return send(chat, await monthlyReport(t.getUTCFullYear(), t.getUTCMonth()), adminKb); }
     if (text === '/oylik_otgan') { const t = new Date(Date.now() + 5 * 3600e3); let y = t.getUTCFullYear(), m = t.getUTCMonth() - 1; if (m < 0) { m = 11; y--; } return send(chat, await monthlyReport(y, m), adminKb); }
     if (text === '/ovoz' || text === B.voice) { await send(chat, '⏳ Ovozli hisobot tayyorlanmoqda…', adminKb); try { await sendVoiceReport([from.id]); } catch (e) { await send(chat, '⚠️ Ovoz tayyorlab bo\'lmadi: ' + esc(e.message), adminKb); } return; }
@@ -682,9 +685,38 @@ for (const [col, label] of [['expenses', 'Xarajat'], ['payments', "To'lov"]]) {
   }, e => console.error(col + ' alerts', e.message));
 }
 
+async function allProducts() { return (await db.collection('products').get()).docs.map(d => ({ id: d.id, ...d.data() })); }
+async function sendProductList(chat) {
+  const prods = await allProducts(), act = prods.filter(p => !p.archived), dups = dupGroups(act).length;
+  const fd = new FormData();
+  fd.append('chat_id', String(chat));
+  fd.append('caption', `📋 Kassadagi tovarlar: ${act.length} ta${dups ? `\n⚠️ Bir xil kodli: ${dups} ta — ro'yxatda «Takror kod: HA». Batafsil: /takror` : '\n✅ Takror kod yo\'q'}`);
+  fd.append('document', new Blob([productsCsv(act)], { type: 'text/csv' }), `tovarlar-${new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)}.csv`);
+  const r = await fetch(API + 'sendDocument', { method: 'POST', body: fd }).then(x => x.json()).catch(e => ({ ok: false, description: e.message }));
+  if (!r.ok) { console.error('products csv', r.description); return send(chat, '⚠️ Ro\'yxatni yuborib bo\'lmadi. Kassada: «Tovarlar» bo\'limi.', adminKb); }
+}
+
+// Takror qo'riqchisi (server): kassa yoki boshqa qurilma bor kod bilan YANGI tovar yaratsa (eski kesh, oflayn, bir vaqtda) —
+// yangisi darhol arxivga olinadi (sotuvda ko'rinmaydi) va rahbarga xabar boradi. Eski tovarlarga tegmaydi.
+const prodMap = new Map();
+async function stopDup(id, p, hit) {
+  try {
+    await db.doc(`products/${id}`).update({ archived: true, dupOf: hit.product.id, dupCode: hit.code, dupAt: Date.now() });
+    prodMap.set(id, { ...p, id, archived: true });
+    const q = Number(p.qty) || 0;
+    await notifyAdmins(`⛔ <b>Takror tovar to'xtatildi</b>\n${LINE}\nKassada «<b>${esc(p.name || '—')}</b>» qo'shildi, lekin <code>${esc(hit.code)}</code> kodi «<b>${esc(hit.product.name || '—')}</b>» tovarida bor.\nIkkinchisi arxivga olindi — sotuvda ikki marta chiqmaydi.` +
+      (q ? `\n\n📦 Unga ${money(q)} dona yozilgan edi. Bu yangi kelgan tovar bo'lsa — kassada «${esc(hit.product.name || '')}» ga «Kirim» qiling.` : ''));
+  } catch (e) { console.error('dup guard', e.message); }
+}
 // Tovar kam qolganda yoki tugaganda rahbarga xabar (bir necha tovar bo'lsa — bitta xabarda).
 const stockSeen = new Map(); let stockReady = false; const stockQueue = new Map();
 db.collection('products').onSnapshot(snap => {
+  for (const ch of snap.docChanges()) if (ch.type !== 'removed') prodMap.set(ch.doc.id, { id: ch.doc.id, ...ch.doc.data() }); else prodMap.delete(ch.doc.id);
+  for (const ch of snap.docChanges()) {
+    if (!stockReady || ch.type !== 'added') continue;
+    const np = prodMap.get(ch.doc.id), hit = np && codesOf(np).length ? newcomerDup([...prodMap.values()], np) : null;
+    if (hit) stopDup(ch.doc.id, ch.doc.data(), hit);
+  }
   for (const ch of snap.docChanges()) {
     const p = ch.doc.data(), id = ch.doc.id, q = Number(p.qty) || 0, min = p.min == null ? 3 : Number(p.min) || 0, prev = stockSeen.get(id);
     stockSeen.set(id, q);
