@@ -2,9 +2,12 @@
 // shtrix-kod, toifa, kelish/sotish narxi, soni va muddatni so'rab, tovarni kassaga to'liq kiritadi.
 // Qoralama Firestore'da botDrafts/{tgId} da turadi — server qayta ishga tushsa ham yo'qolmaydi.
 import { cleanPhoto, squareOriginal, toDataUrl, readCodes, eanCheck, eanValid } from './photo.js';
+import { codesOf, codeOwner, nameTwin } from './dup.js';
 
 let C; // index.js dan: db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL
+// Testlar uchun: ctx.readCodes / ctx.cleanPhoto / ctx.aiRead / ctx.download bilan almashtirsa bo'ladi.
 export function initNewProd(ctx) { C = ctx; }
+const RC = buf => (C.readCodes || readCodes)(buf);
 
 export const NP_BTN = '➕ Yangi tovar';
 const D = id => C.db.doc(`botDrafts/${id}`);
@@ -25,6 +28,7 @@ async function sendPhoto(chat, photo, caption, kb) {
 }
 const fileIdOf = j => (j && j.ok && j.result && j.result.photo && j.result.photo.slice(-1)[0].file_id) || '';
 async function download(fileId) {
+  if (C.download) return C.download(fileId);
   const f = await C.tg('getFile', { file_id: fileId });
   if (!f.ok) throw new Error('getFile');
   const r = await fetch(`https://api.telegram.org/file/bot${C.TOKEN}/${f.result.file_path}`);
@@ -41,11 +45,25 @@ const cancelRow = [{ text: '❌ Bekor qilish', callback_data: 'np:cancel' }];
 
 // ---------- Ma'lumot ----------
 async function productsLite() {
-  const s = await C.db.collection('products').select('name', 'cat', 'barcode', 'barcodes', 'archived').get();
+  const s = await C.db.collection('products').select('name', 'cat', 'barcode', 'barcodes', 'archived', 'qty', 'created').get();
   return s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => !p.archived);
 }
-const codesOf = p => [p.barcode, ...(p.barcodes || [])].map(x => String(x || '').trim()).filter(Boolean);
-async function findByCode(code) { return (await productsLite()).find(p => codesOf(p).includes(code)) || null; }
+async function findByCode(code) { const h = codeOwner(await productsLite(), [code]); return h ? h.product : null; }
+
+// «Bu tovar bor» — rad javobi. Ikkinchi marta qo'shib bo'lmaydi, faqat kirim qilinadi.
+function dupText(hit) {
+  const p = hit.product;
+  return `⛔ <b>Bu tovar kassada bor!</b>\n${C.LINE}\n📦 «<b>${C.esc(p.name || '—')}</b>»\n🔢 Shtrix-kod: <code>${C.esc(hit.code)}</code>` +
+    (p.qty != null ? `\n📦 Hozirgi qoldiq: ${C.money(Number(p.qty) || 0)} dona` : '') +
+    `\n\nBir tovar ikki marta qo'shilmaydi. Yangi kelgan sonini qo'shish uchun kassada <b>«Kirim»</b> qiling.`;
+}
+function twinText(p) {
+  return `⚠️ <b>Shu nomli tovar kassada bor:</b>\n«<b>${C.esc(p.name)}</b>»` +
+    (codesOf(p).length ? `\n🔢 Shtrix-kod: <code>${C.esc(codesOf(p)[0])}</code>` : '') +
+    (p.qty != null ? ` · qoldiq ${C.money(Number(p.qty) || 0)} dona` : '') +
+    `\n\nRasmdagi tovar shumi?`;
+}
+const twinKb = () => ik([[{ text: '✅ Ha, shu — qo\'shmayman', callback_data: 'np:twin_yes' }], [{ text: '➕ Yo\'q, bu boshqa tovar', callback_data: 'np:twin_no' }], cancelRow]);
 async function topCats() {
   const n = new Map();
   for (const p of await productsLite()) if (p.cat) n.set(p.cat, (n.get(p.cat) || 0) + 1);
@@ -166,11 +184,22 @@ async function onPhoto(chat, from, fileId, noAi) {
   const wait = await C.send(chat, '⏳ Rasm tayyorlanmoqda — fon kesilmoqda…');
   let buf;
   try { buf = await download(fileId); } catch (e) { return C.send(chat, '⚠️ Rasmni yuklab bo\'lmadi. Qayta yuboring.'); }
-  if (!noAi) aiJobs.set(from.id, aiRead(buf).catch(() => null));
+  // 1) Rasmda shtrix-kod ko'rinsa — darhol tekshiramiz: bor tovar bo'lsa, fon kesishga ham vaqt ketkazmaymiz.
+  let photoCodes = [];
+  try { photoCodes = await RC(buf); } catch (e) { console.error('photo codes', e.message); }
+  const hit = codeOwner(await productsLite(), photoCodes);
+  if (hit) {
+    if (wait && wait.ok) C.tg('deleteMessage', { chat_id: chat, message_id: wait.result.message_id }).catch(() => {});
+    aiJobs.delete(from.id);
+    await save(from.id, { step: 'photo', dupHit: hit.code });
+    return C.send(chat, dupText(hit) + '\n\n📷 Boshqa tovar qo\'shmoqchi bo\'lsangiz — uning rasmini yuboring.', ik([cancelRow]));
+  }
+  await save(from.id, { photoCode: photoCodes.length === 1 ? photoCodes[0] : '', dupHit: '' });
+  if (!noAi) aiJobs.set(from.id, (C.aiRead || aiRead)(buf).catch(() => null));
   const st = await C.db.doc('meta/settings').get(); const bg = (st.exists && st.data().imgBg) || '#ffffff';
   const orig = await squareOriginal(buf, bg);
   let clean = null, cover = 0;
-  try { ({ jpg: clean, cover } = await cleanPhoto(buf, { baseUrl: C.KASSA_URL, bg })); } catch (e) { console.error('clean', e.message); }
+  try { ({ jpg: clean, cover } = await (C.cleanPhoto || cleanPhoto)(buf, { baseUrl: C.KASSA_URL, bg })); } catch (e) { console.error('clean', e.message); }
   if (wait && wait.ok) C.tg('deleteMessage', { chat_id: chat, message_id: wait.result.message_id }).catch(() => {});
   const imgOrig = await toDataUrl(orig);
   if (!clean) {
@@ -187,6 +216,17 @@ async function askName(chat, id) {
   let ai = null; const job = aiJobs.get(id);
   if (job) { await C.tg('sendChatAction', { chat_id: chat, action: 'typing' }); ai = await job; aiJobs.delete(id); if (ai) await save(id, { ai }); }
   else { const d = await draft(id); ai = d && d.ai; }
+  const d0 = (await draft(id)) || {};
+  if (ai && (ai.barcode || ai.name)) {
+    const prods = await productsLite();
+    const hit = ai.barcode && codeOwner(prods, [ai.barcode]);
+    if (hit) {
+      await save(id, { step: 'photo', dupHit: hit.code });
+      return C.send(chat, dupText(hit) + '\n\n📷 Boshqa tovar qo\'shmoqchi bo\'lsangiz — uning rasmini yuboring.', ik([cancelRow]));
+    }
+    const twin = !d0.twinOk && ai.name && nameTwin(prods, ai.name);
+    if (twin) { await save(id, { step: 'twin', twinOf: twin.id }); return C.send(chat, twinText(twin), twinKb()); }
+  }
   await save(id, { step: 'name' });
   if (ai && ai.name) return C.send(chat, `📦 <b>Tovar nomi</b>\n\nRasmdan o'qidim:\n<b>${C.esc(ai.name)}</b>\n\nTo'g'ri bo'lsa ✅ ni bosing, bo'lmasa to'g'ri nomini yozing.`, ik([[{ text: '✅ To\'g\'ri', callback_data: 'np:name_ai' }], cancelRow]));
   return C.send(chat, '📦 <b>Tovar nomini</b> yozing.\n<i>Masalan: SABER Keratin shampun 400 ml</i>', ik([cancelRow]));
@@ -196,14 +236,18 @@ async function askCode(chat, id) {
   const d = await draft(id); const ai = d && d.ai;
   await save(id, { step: 'bc' });
   const rows = [];
-  if (ai && ai.barcode && !(await findByCode(ai.barcode))) rows.push([{ text: `✅ ${ai.barcode} (rasmdan)`, callback_data: 'np:bc_ai' }]);
+  if (d && d.photoCode && !(await findByCode(d.photoCode))) rows.push([{ text: `✅ ${d.photoCode} (rasmdan)`, callback_data: 'np:bc_photo' }]);
+  else if (ai && ai.barcode && !(await findByCode(ai.barcode))) rows.push([{ text: `✅ ${ai.barcode} (rasmdan)`, callback_data: 'np:bc_ai' }]);
   rows.push([{ text: '🏷 Kodi yo\'q — yangi kod berish', callback_data: 'np:bc_gen' }], cancelRow);
   return C.send(chat, '🔢 <b>Shtrix-kod</b>\n\nShtrix-kodning <b>rasmini</b> tashlang yoki <b>raqamlarini</b> yozing.\nKodi yo\'q tovarga bot o\'zi kod beradi — keyin kassada yorliq chiqarasiz.', ik(rows));
 }
 
 async function setCode(chat, id, code, gen) {
-  const ex = await findByCode(code);
-  if (ex) return C.send(chat, `⚠️ <b>${C.esc(code)}</b> kodi kassada bor:\n«<b>${C.esc(ex.name)}</b>»\n\nBu tovar allaqachon kiritilgan bo'lishi mumkin. Qoldiqni kassada «Kirim» orqali qo'shing.\nBoshqa kod yuboring yoki:`, ik([[{ text: '🏷 Yangi kod berish', callback_data: 'np:bc_gen' }], cancelRow]));
+  const hit = codeOwner(await productsLite(), [code]);
+  if (hit) {
+    await save(id, { dupHit: code });
+    return C.send(chat, dupText(hit) + '\n\nAdashib boshqa tovar kodini yuborgan bo\'lsangiz — to\'g\'ri kodni yuboring.', ik([cancelRow]));
+  }
   await save(id, { barcode: code, codeGen: !!gen });
   return next(chat, id);
 }
@@ -272,22 +316,32 @@ async function doSave(chat, from) {
   const id = from.id, d = await draft(id);
   if (!d || d.step !== 'confirm') return;
   if (!d.name || !d.barcode || d.price == null || d.cost == null || d.qty == null) return C.send(chat, '⚠️ Ma\'lumot to\'liq emas. Qaytadan /yangi');
-  const ex = await findByCode(d.barcode);
-  if (ex) {
-    await save(id, { edit: true, step: 'bc' });
-    return C.send(chat, `⚠️ Shu orada <b>${C.esc(d.barcode)}</b> kodi «${C.esc(ex.name)}» tovariga berilgan. Boshqa kod yuboring yoki:`, ik([[{ text: '🏷 Yangi kod berish', callback_data: 'np:bc_gen' }], cancelRow]));
-  }
+  const twin = !d.twinOk && nameTwin(await productsLite(), d.name);
+  if (twin) { await save(id, { step: 'twinName' }); return C.send(chat, twinText(twin), twinKb()); }
   const who = await staffName(id), now = Date.now();
   const img = d.useOrig || !d.imgClean ? d.imgOrig : d.imgClean;
   const ref = C.db.collection('products').doc();
   const p = { name: d.name, barcode: d.barcode, barcodes: [d.barcode], cat: d.cat || '', cost: d.cost, price: d.price, qty: d.qty, min: 3, created: now, addedBy: 'bot' };
   if (img) { p.img = img; if (!(d.useOrig || !d.imgClean)) p.imgClean = true; }
   if (d.exp) p.expiries = [{ d: d.exp, q: Math.max(1, d.qty || 1), ts: now }];
-  const batch = C.db.batch();
-  batch.set(ref, p);
-  if (d.qty) batch.set(C.db.collection('stockLog').doc(), { pid: ref.id, name: d.name, from: 0, to: d.qty, delta: d.qty, why: 'Yangi tovar (Telegram bot)', who, ts: now });
-  batch.delete(D(id));
-  await batch.commit();
+  // Tekshiruv va yozish bitta tranzaksiyada: ikki kishi bir vaqtda bir xil kodni qo'shsa ham faqat bittasi o'tadi.
+  const log = C.db.collection('stockLog').doc();
+  try {
+    await C.db.runTransaction(async tx => {
+      const col = C.db.collection('products');
+      const a = await tx.get(col.where('barcode', '==', d.barcode));
+      const b = await tx.get(col.where('barcodes', 'array-contains', d.barcode));
+      const ex = [...a.docs, ...b.docs].map(s => ({ id: s.id, ...s.data() })).find(x => !x.archived);
+      if (ex) throw Object.assign(new Error('dup'), { hit: { code: d.barcode, product: ex } });
+      tx.set(ref, p);
+      if (d.qty) tx.set(log, { pid: ref.id, name: d.name, from: 0, to: d.qty, delta: d.qty, why: 'Yangi tovar (Telegram bot)', who, ts: now });
+      tx.delete(D(id));
+    });
+  } catch (e) {
+    if (!e.hit) throw e;
+    await save(id, { edit: true, step: 'bc', dupHit: d.barcode });
+    return C.send(chat, dupText(e.hit), ik([cancelRow]));
+  }
   aiJobs.delete(id);
   return C.send(chat, `✅ <b>Saqlandi!</b> Tovar kassada paydo bo'ldi.\n${C.LINE}\n📦 ${C.esc(d.name)}\n🏷 ${C.money(d.price)} so'm · ${C.money(d.qty)} dona${d.codeGen ? `\n\n🖨 Bu tovarga yangi kod berildi (<code>${d.barcode}</code>). Yorlig'ini kassada chiqaring: Tovarlar → «Yorliq».` : ''}`, ik([[{ text: '➕ Yana tovar qo\'shish', callback_data: 'np:again' }]]));
 }
@@ -310,13 +364,18 @@ export async function npMessage(m, reserved) {
   if (s === 'photoOk') { await C.send(chat, 'Yuqoridagi tugmalardan birini bosing 👆 yoki yangi rasm yuboring.'); return true; }
   if (s === 'name') {
     if (!text || text.length > 120) { await C.send(chat, 'Tovar nomini yozing (120 belgidan oshmasin).'); return true; }
-    await save(id, { name: text.replace(/\s+/g, ' ') }); await next(chat, id); return true;
+    const nm = text.replace(/\s+/g, ' ');
+    await save(id, { name: nm });
+    const twin = !d.twinOk && nameTwin(await productsLite(), nm);
+    if (twin) { await save(id, { step: 'twinName' }); await C.send(chat, twinText(twin), twinKb()); return true; }
+    await next(chat, id); return true;
   }
+  if (s === 'twin' || s === 'twinName') { await C.send(chat, 'Yuqoridagi tugmalardan birini bosing 👆'); return true; }
   if (s === 'bc') {
     if (fid) {
       await C.tg('sendChatAction', { chat_id: chat, action: 'typing' });
       let codes = [];
-      try { codes = await readCodes(await download(fid)); } catch (e) { console.error('bc read', e.message); }
+      try { codes = await RC(await download(fid)); } catch (e) { console.error('bc read', e.message); }
       if (!codes.length) { await C.send(chat, '😕 Shtrix-kodni o\'qib bo\'lmadi.\nYaqinroqdan, yorug\'da, to\'g\'ri suratga oling yoki <b>raqamlarini yozing</b>.'); return true; }
       if (codes.length === 1) { await setCode(chat, id, codes[0]); return true; }
       await save(id, { codeOpts: codes });
@@ -372,7 +431,19 @@ export async function npCallback(q) {
   }
   if (data === 'np:retake') { await save(id, { step: 'photo' }); return C.send(chat, '📷 Yangi rasmni yuboring.', ik([cancelRow])); }
   if (data === 'np:name_ai' && d.step === 'name' && d.ai && d.ai.name) { await save(id, { name: d.ai.name }); return next(chat, id); }
+  if (data === 'np:twin_yes' && (d.step === 'twin' || d.step === 'twinName')) {
+    await D(id).delete(); aiJobs.delete(id);
+    return C.send(chat, '👌 Qo\'shilmadi — bu tovar kassada bor.\nYangi kelgan sonini kassada <b>«Kirim»</b> orqali qo\'shing.', C.adminKb);
+  }
+  if (data === 'np:twin_no' && d.step === 'twin') { await save(id, { twinOk: true }); return askName(chat, id); }
+  if (data === 'np:twin_no' && d.step === 'twinName') {
+    const full = d.barcode && d.cost != null && d.price != null && d.qty != null;
+    await save(id, { twinOk: true, step: 'name' });
+    return full ? showCard(chat, id) : next(chat, id);
+  }
+  if (data === 'np:bc_photo' && d.step === 'bc' && d.photoCode) return setCode(chat, id, d.photoCode);
   if (data === 'np:bc_ai' && d.step === 'bc' && d.ai && d.ai.barcode) return setCode(chat, id, d.ai.barcode);
+  if (data === 'np:bc_gen' && d.step === 'bc' && d.dupHit) return C.send(chat, '⛔ Bu tovar kassada bor — unga yangi kod berilmaydi. Boshqa tovar bo\'lsa: /bekor va qaytadan boshlang.');
   if (data === 'np:bc_gen' && d.step === 'bc') { const c = await newEan(); if (!c) return C.send(chat, '⚠️ Kod yaratib bo\'lmadi, qayta urinib ko\'ring.'); return setCode(chat, id, c, true); }
   if (data.startsWith('np:bc_pick:') && d.step === 'bc') { const c = (d.codeOpts || [])[+data.split(':')[2]]; if (c) return setCode(chat, id, c); }
   if (data.startsWith('np:bc_force:') && d.step === 'bc') { const c = data.slice(12); if (okCode(c)) return setCode(chat, id, c); }
