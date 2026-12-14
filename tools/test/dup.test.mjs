@@ -388,7 +388,7 @@ function designCtx(over = {}) {
     cleanPhoto: async (buf, o) => { if (o.objMask) { await o.objMask(Buffer.from("j"), 10, 10); } return { jpg: buf, cover: 0.4, cut: Buffer.from("cut"), handOff: !!o.objMask }; },
     objectMask: async () => { calls.mask++; return Buffer.alloc(100, 255); },
     background: async () => { calls.bg++; return Buffer.from("bg" + calls.bg); },
-    designPhoto: async (cut, o) => { calls.design.push({ cut: String(cut), bg: o.bg && String(o.bg), lines: o.lines }); return Buffer.from("design"); },
+    designPhoto: async (cut, o) => { calls.design.push({ cut: String(cut), bg: o.bg && String(o.bg), lines: o.lines }); return sharp({ create: { width: 64, height: 64, channels: 3, background: "#cde" } }).jpeg().toBuffer(); },
     ...over,
   };
   return { ctx, calls };

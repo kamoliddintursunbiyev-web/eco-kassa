@@ -104,8 +104,11 @@ export async function itemMask(item, W, H) {
     layer = { input: await sharp({ create: { width: bx.width, height: bx.height, channels: 3, background: '#fff' } }).png().toBuffer(), left: bx.left, top: bx.top };
   }
   const grow = Math.max(2, Math.round(Math.max(W, H) * 0.012));
-  return sharp({ create: { width: W, height: H, channels: 3, background: '#000' } })
-    .composite([layer]).greyscale().blur(grow).threshold(24).extractChannel(0).raw().toBuffer();
+  const flat = await sharp({ create: { width: W, height: H, channels: 3, background: '#000' } }).composite([layer]).extractChannel(0).raw().toBuffer();
+  // Biroz kengaytirish: xiralashtirib, past chegara bilan qayta oq-qora (alohida bosqich — sharp'da blur/threshold tartibi qat'iy).
+  const soft = await sharp(flat, { raw: { width: W, height: H, channels: 1 } }).blur(grow).extractChannel(0).raw().toBuffer();
+  for (let i = 0; i < soft.length; i++) soft[i] = soft[i] > 24 ? 255 : 0;
+  return soft;
 }
 
 /** Rasmdagi tovar niqobi (W×H, 0/255) yoki null. jpg — cleanPhoto bilan bir xil yo'naltirilgan, W×H o'lchamdagi rasm. */

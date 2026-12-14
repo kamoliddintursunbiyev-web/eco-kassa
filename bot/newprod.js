@@ -270,8 +270,9 @@ async function makeDesign(chat, id, { newBg = false } = {}) {
   let jpg = null;
   try { jpg = await (C.designPhoto || designPhoto)(cut, { bg, lines }); } catch (e) { console.error('design', e.message); }
   if (wait && wait.ok) C.tg('deleteMessage', { chat_id: chat, message_id: wait.result.message_id }).catch(() => {});
-  if (!jpg) return skip();
-  const imgDesign = await toDataUrl(jpg);
+  let imgDesign = null;
+  if (jpg) try { imgDesign = await toDataUrl(jpg); } catch (e) { console.error('design url', e.message); }
+  if (!imgDesign) return skip();
   const cap = [`🎨 <b>Bezakli rasm</b> — kassa va Telegram do'konida shunday ko'rinadi.`,
     lines.length ? `📝 Yozuv:\n${lines.map(t => '• ' + C.esc(t)).join('\n')}\n<i>Yozuv qadoqdagi ma'lumotdan olindi — to'g'riligini tekshiring.</i>` : '📝 Yozuvsiz.',
     ...(bg ? [] : ['<i>AI fon chiqmadi (kalit yoki limit) — oddiy chiroyli fon qo\'yildi.</i>'])].join('\n\n');

@@ -129,19 +129,37 @@ const hex = c => '#' + [c.r, c.g, c.b].map(v => Math.max(0, Math.min(255, Math.r
 const mix = (c, t, k) => ({ r: c.r + (t.r - c.r) * k, g: c.g + (t.g - c.g) * k, b: c.b + (t.b - c.b) * k });
 const W8 = { r: 255, g: 255, b: 255 };
 
-/** AI fon bo'lmasa: tovarning asosiy rangidan yumshoq gradient va bir-ikki xira doira. */
+/** Tovarning yorqin (urg'u) rangi: eng to'yingan piksellar o'rtachasi; tovar oq/kulrang bo'lsa — yumshoq yashil. */
+export async function accentColor(cut) {
+  const SAGE = { r: 143, g: 178, b: 160 };
+  try {
+    const { data } = await sharp(cut).resize(48, 48, { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const px = [];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      const r = data[i], g = data[i + 1], b = data[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const sat = mx ? (mx - mn) / mx : 0;
+      px.push({ r, g, b, sat, score: sat * (0.4 + mx / 255) });
+    }
+    if (!px.length) return SAGE;
+    px.sort((a, b) => b.score - a.score);
+    const top = px.slice(0, Math.max(1, Math.round(px.length * 0.15)));
+    const avg = k => top.reduce((s, p) => s + p[k], 0) / top.length;
+    return avg('sat') < 0.18 ? SAGE : { r: avg('r'), g: avg('g'), b: avg('b') };
+  } catch (e) { return SAGE; }
+}
+
+/** AI fon bo'lmasa: tovarning urg'u rangidan yumshoq, och gradient va bir-ikki xira doira. */
 export async function gradientBg(cut, size = 640) {
-  let dom = { r: 200, g: 210, b: 200 };
-  try { dom = (await sharp(cut).flatten({ background: '#ffffff' }).stats()).dominant; } catch (e) { /* standart rang */ }
-  const a = hex(mix(dom, W8, 0.82)), b = hex(mix(dom, W8, 0.55)), c = hex(mix(dom, W8, 0.35));
+  const acc = await accentColor(cut);
+  const a = hex(mix(acc, W8, 0.9)), b = hex(mix(acc, W8, 0.74)), c = hex(mix(acc, W8, 0.5));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
 <radialGradient id="l" cx="0.5" cy="0.42" r="0.55"><stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
 <rect width="100%" height="100%" fill="url(#g)"/>
 <circle cx="${size * 0.88}" cy="${size * 0.12}" r="${size * 0.22}" fill="${c}" fill-opacity="0.22"/>
 <circle cx="${size * 0.08}" cy="${size * 0.78}" r="${size * 0.16}" fill="${c}" fill-opacity="0.18"/>
-<rect width="100%" height="100%" fill="url(#l)"/>
-<ellipse cx="${size / 2}" cy="${size * 0.8}" rx="${size * 0.36}" ry="${size * 0.05}" fill="#000" fill-opacity="0.06"/></svg>`;
+<rect width="100%" height="100%" fill="url(#l)"/></svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
@@ -152,8 +170,10 @@ export async function gradientBg(cut, size = 640) {
 export async function designPhoto(cut, { bg = null, lines = [], size = 640 } = {}) {
   const back = await sharp(bg || await gradientBg(cut, size)).rotate().resize(size, size, { fit: 'cover' })
     .modulate({ saturation: 1.04 }).sharpen({ sigma: 0.6 }).removeAlpha().png().toBuffer();
-  const capH = lines.length ? Math.round(size * (0.1 + 0.055 * lines.length)) : 0;
-  const box = { w: Math.round(size * 0.74), h: Math.round(size * 0.86) - capH - Math.round(size * 0.06) };
+  const fs = Math.round(size * 0.038), lh = Math.round(fs * 1.35);
+  const panelW = Math.round(size * 0.88), panelH = Math.round(lh * lines.length + fs * 1.1), gap = Math.round(size * 0.035);
+  const capH = lines.length ? panelH + gap * 2 : 0;
+  const box = { w: Math.round(size * 0.8), h: size - capH - Math.round(size * 0.08) };
   const m = await sharp(cut).metadata();
   const sc = Math.min(box.w / m.width, box.h / m.height);
   const dw = Math.max(1, Math.round(m.width * sc)), dh = Math.max(1, Math.round(m.height * sc));
@@ -164,16 +184,14 @@ export async function designPhoto(cut, { bg = null, lines = [], size = 640 } = {
     .png().toBuffer();
   const blur = size * 0.018, pad = Math.ceil(blur * 3);
   const shadowBlur = await sharp(shadow).extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } }).blur(blur).png().toBuffer();
-  const top = Math.round(size * 0.05 + (box.h - dh) / 2), left = Math.round((size - dw) / 2);
+  const top = Math.round(size * 0.04 + (box.h - dh) / 2), left = Math.round((size - dw) / 2);
   const layers = [
     { input: shadowBlur, left: left - pad + Math.round(size * 0.012), top: top - pad + Math.round(size * 0.018) },
     { input: prod, left, top },
   ];
   if (lines.length) {
-    const fs = Math.round(size * 0.042), lh = Math.round(fs * 1.35);
-    const panelW = Math.round(size * 0.88), panelH = Math.round(lh * lines.length + fs * 1.1);
     const panel = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${panelW}" height="${panelH}"><rect width="100%" height="100%" rx="${Math.round(fs * 0.9)}" fill="#ffffff" fill-opacity="0.86"/></svg>`);
-    const px = Math.round((size - panelW) / 2), py = size - panelH - Math.round(size * 0.04);
+    const px = Math.round((size - panelW) / 2), py = size - panelH - gap;
     layers.push({ input: panel, left: px, top: py });
     const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const markup = lines.map(t => `<span foreground="#2b3a2f">• ${esc(t)}</span>`).join('\n');
