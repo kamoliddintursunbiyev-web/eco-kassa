@@ -9,7 +9,7 @@ const Q = new URL(import.meta.url).search;            // «?id=...» — ichki m
 const SHOP_ID = new URLSearchParams(Q).get('id') || '';
 const CFG = globalThis.__ECO.shops.get(SHOP_ID);
 const admin = globalThis.__ECO.admin;
-const { initNewProd, npStart, npMessage, npCallback, NP_BTN } = await import('./newprod.js' + Q);
+const { initNewProd, npStart, npMessage, npCallback, NP_BTN, kdStart, kdMessage, kdCallback, kdCancel, KD_BTN } = await import('./newprod.js' + Q);
 const { initExpense, exStart, exMessage, exCallback, exCancel, EX_BTN } = await import('./expense.js' + Q);
 const { initOrders, ORD_BTN } = await import('./orders.js' + Q);
 import { codesOf, newcomerDup, dupGroups, dupReport, productsCsv } from './dup.js';
@@ -56,13 +56,13 @@ const sleep = ms => new Promise(x => setTimeout(x, ms));
 
 const B = {
   buys: '🧾 Xaridlarim', cb: '💰 Keshbekim', debt: '📒 Qarzim', contact: "☎️ Bog'lanish", promo: '🎁 Aksiyalar',
-  newp: NP_BTN, exp: EX_BTN, report: '📊 Bugun', week: '📅 Hafta', voice: '🔊 Ovozli hisobot', stock: '📦 Ombor', debtors: '👥 Qarzdorlar',
+  newp: NP_BTN, code: KD_BTN, exp: EX_BTN, report: '📊 Bugun', week: '📅 Hafta', voice: '🔊 Ovozli hisobot', stock: '📦 Ombor', debtors: '👥 Qarzdorlar',
   kassa: '💳 Kassa', orders: ORD_BTN,
 };
 const OLD_REPORT = '📊 Bugungi hisobot';
 const NP_RESERVED = new Set([...Object.values(B), OLD_REPORT, "🛍 Do'kon"]);
 const mainKb = { keyboard: [[{ text: "🛍 Do'kon", web_app: { url: SHOP_URL } }], [{ text: B.orders }, { text: B.buys }], [{ text: B.cb }, { text: B.debt }], [{ text: B.promo }, { text: B.contact }]], resize_keyboard: true, is_persistent: true };
-const adminKb = { keyboard: [[{ text: B.kassa }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
+const adminKb = { keyboard: [[{ text: B.kassa }], [{ text: B.report }, { text: B.week }], [{ text: B.stock }, { text: B.debtors }], [{ text: B.newp }, { text: B.exp }], [{ text: B.code }, { text: B.voice }], ...mainKb.keyboard], resize_keyboard: true, is_persistent: true };
 const bdayKb = { remove_keyboard: true };
 const phoneKb = { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
@@ -239,7 +239,7 @@ async function onMessage(m) {
 
   // ----- Rahbar bo'lib ulanish -----
   if (text === '/rahbar') {
-    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n💳 Kassa — savdo qilish (pastdagi tugma yoki menyu)\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/tovarlar — barcha tovarlar ro\'yxati (Excel fayl)\n/takror — bir xil shtrix-kodli tovarlar\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
+    if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n💳 Kassa — savdo qilish (pastdagi tugma yoki menyu)\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/kod — bor tovarga yana shtrix-kod qo\'shish\n/tovarlar — barcha tovarlar ro\'yxati (Excel fayl)\n/takror — bir xil shtrix-kodli tovarlar\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
     await db.doc(`tgUsers/${from.id}`).set({ adminStep: 'login' }, { merge: true });
     return send(chat, "🔐 Kassadagi <b>rahbar loginini</b> yozing:");
   }
@@ -270,9 +270,11 @@ async function onMessage(m) {
   if (amAdmin) {
     // Pastdagi klaviatura tugmasi Telegram imzosini bermaydi, shuning uchun kassa inline tugma bilan ochiladi.
     if (text === B.kassa || text === '/kassa') return send(chat, '💳 Kassani ochish uchun pastdagi tugmani bosing.\n<i>Yoki chapdagi «💳 Kassa» menyu tugmasi.</i>', { inline_keyboard: [[{ text: '💳 Kassani ochish', web_app: { url: KASSA_SALE_URL } }]] });
-    if (text === '/yangi' || text === B.newp) { await exCancel(from.id); return npStart(chat, from); }
-    if (text === '/rasxod' || text === B.exp) { await db.doc(`botDrafts/${from.id}`).delete(); return exStart(chat, from); }
+    if (text === '/yangi' || text === B.newp) { await exCancel(from.id); await kdCancel(from.id); return npStart(chat, from); }
+    if (text === '/kod' || text === B.code) { await exCancel(from.id); return kdStart(chat, from); }
+    if (text === '/rasxod' || text === B.exp) { await db.doc(`botDrafts/${from.id}`).delete(); await kdCancel(from.id); return exStart(chat, from); }
     if (await exMessage(m, NP_RESERVED)) return;
+    if (await kdMessage(m, NP_RESERVED)) return;
     if (await npMessage(m, NP_RESERVED)) return;
     if (text === B.report || text === OLD_REPORT || text === '/hisobot') return send(chat, await dailyReport('Bugungi hisobot (hozirgacha)'), adminKb);
     if (text === B.week || text === '/hafta') return send(chat, await weekReport(), adminKb);
@@ -864,7 +866,8 @@ const pcmToMp3 = (pcm, rate) => {
 // AI kaliti: asosiy do'kon — platforma kaliti (GEMINI_API_KEY) yoki kassadagi kalit.
 // Yangi do'kon — avval o'z kaliti (kassa Sozlamalari → AI); bo'lmasa platforma kaliti KUNLIK LIMIT bilan
 // (AI_FREE_PHOTO, AI_FREE_TTS), aks holda platforma egasining kaliti cheksiz sarflanib ketardi.
-const AI_LIMITS = { photo: Number(process.env.AI_FREE_PHOTO || 20), tts: Number(process.env.AI_FREE_TTS || 3) };
+// photoBg — AI fon rasmi (pullik rasm modeli, ~$0.034–0.045 dona): o'z kaliti yo'q do'konlarga kuniga oz.
+const AI_LIMITS = { photo: Number(process.env.AI_FREE_PHOTO || 20), photoBg: Number(process.env.AI_FREE_PHOTO_BG || 3), tts: Number(process.env.AI_FREE_TTS || 3) };
 export const AI_LIMIT_MSG = "Bugungi bepul AI limiti tugadi. Cheksiz ishlatish uchun kassada Sozlamalar → AI bo'limiga o'z Gemini kalitingizni qo'ying.";
 async function aiKey(kind) {
   const own = await db.doc('private/ai').get().then(d => (d.exists ? String(d.data().aiKey || '').trim() : '')).catch(() => '');
@@ -976,9 +979,9 @@ async function onCallback(q) {
       parse_mode: 'HTML', reply_markup: r.kb, link_preview_options: { is_disabled: true } });
     return;
   }
-  if (!/^(np|ex):/.test(d)) return tg('answerCallbackQuery', { callback_query_id: q.id });
+  if (!/^(np|ex|kd):/.test(d)) return tg('answerCallbackQuery', { callback_query_id: q.id });
   if (!(await isAdmin(q.from.id))) return tg('answerCallbackQuery', { callback_query_id: q.id, text: "Bu faqat rahbar uchun", show_alert: true });
-  return d.startsWith('ex:') ? exCallback(q) : npCallback(q);
+  return d.startsWith('ex:') ? exCallback(q) : d.startsWith('kd:') ? kdCallback(q) : npCallback(q);
 }
 
 async function setPersonalMenu(id, label, url) {
@@ -1017,7 +1020,7 @@ async function setupMenus() {
 
   for (const id of initialIds) {
     await tg('setMyCommands', { scope: { type: 'chat', chat_id: id }, commands: [
-      { command: 'yangi', description: "Yangi tovar qo'shish" }, { command: 'rasxod', description: 'Rasxod (xarajat) yozish' }, { command: 'bekor', description: 'Boshlanganini bekor qilish' },
+      { command: 'yangi', description: "Yangi tovar qo'shish" }, { command: 'kod', description: "Bor tovarga yana shtrix-kod qo'shish" }, { command: 'rasxod', description: 'Rasxod (xarajat) yozish' }, { command: 'bekor', description: 'Boshlanganini bekor qilish' },
       { command: 'hisobot', description: 'Bugungi hisobot' }, { command: 'ovoz', description: 'Ovozli hisobot' }, { command: 'hafta', description: 'Haftalik hisobot' },
       { command: 'ombor', description: 'Ombor holati' }, { command: 'qarzdorlar', description: 'Qarzlar' },
       { command: 'zaxira', description: "To'liq zaxira fayli" }, { command: 'rahbarlar', description: 'Ulangan rahbarlar' },

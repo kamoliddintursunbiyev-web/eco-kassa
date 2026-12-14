@@ -46,6 +46,16 @@ Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi ve
   kassadagi Gemini kaliti bilan taklif qiladi, keyin shtrix-kod (rasm yoki raqam; kodsiz tovarga `200…` kod beradi),
   toifa, kelish/sotish narxi, soni va muddatni so'raydi. Tasdiqlangach tovar `products` ga, qoldiq «Qoldiq tarixi»ga
   «Yangi tovar (Telegram bot)» deb yoziladi. Chala qoralama `botDrafts/{tgId}` da turadi, `/bekor` — bekor qilish.
+  Tovarning 2-3 xil shtrix-/QR kodi bo'lsa (boshqa partiya, boshqa zavod): birinchi koddan keyin bot «yana kod bormi?» deb so'raydi
+  (rasm yoki raqam; rasmda bir nechta kod bo'lsa — «Hammasi shu tovarniki»). Ko'pi bilan 5 ta kod; asosiysi `barcode`, qolgani `barcodes`.
+  Shu nomli tovar bor-u, kodi boshqa bo'lsa — «🔗 Ha, shu — yangi kodini unga qo'shish» tugmasi yangi tovar ochmasdan kodni bor tovarga qo'shadi.
+  Rasm: fonni u2netp kesadi, Gemini esa «faqat tovar» niqobini beradi — ikkalasining kesishmasi tovarni ushlab turgan
+  qo'lni olib tashlaydi (tovar piksellari o'zgarmaydi). Keyin «🎨 Bezakli rasm»: tovarga mos fon (Gemini rasm modeli, ~$0.034–0.045
+  dona; bo'lmasa — tovar rangidan gradient) va qadoqdagi 2-3 afzallik yozuvi (`bot/assets/GolosText.ttf`, OFL). Tugmalar:
+  «Shu rasm», «Boshqa fon», «Yozuvni o'zgartirish», «Oddiy oq fon». Kod: `bot/photoai.js`, `bot/photo.js` (`designPhoto`).
+  O'z kaliti yo'q do'konlarga AI fon kuniga `AI_FREE_PHOTO_BG` (3) ta.
+- **Bor tovarga kod qo'shish** (`/kod` yoki «🔢 Kod qo'shish», faqat rahbar): tovarni hozirgi kodi (rasm/raqam) yoki nomi bilan topib,
+  yangi kodini qo'shadi. Kod boshqa tovarda bo'lsa — rad etiladi. Kassa, sotuv va marketpleyslar tovarni har qaysi kodi bilan topadi.
 - **Rasxod** (`/rasxod` yoki «💸 Rasxod», faqat rahbar): summa, turi, qayerdan to'langani va izoh so'raladi,
   `expenses` ga kassadagi «Xarajat» bilan bir xil yoziladi («Kassadagi naqd» smena naqdidan ayiriladi).
 - **Ogohlantirishlar** (Sozlamalar → «Telegram ogohlantirishlar»): katta chegirma, tannarxdan arzon sotuv, qaytarish,
