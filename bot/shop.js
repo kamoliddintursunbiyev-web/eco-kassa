@@ -866,7 +866,8 @@ const pcmToMp3 = (pcm, rate) => {
 // AI kaliti: asosiy do'kon — platforma kaliti (GEMINI_API_KEY) yoki kassadagi kalit.
 // Yangi do'kon — avval o'z kaliti (kassa Sozlamalari → AI); bo'lmasa platforma kaliti KUNLIK LIMIT bilan
 // (AI_FREE_PHOTO, AI_FREE_TTS), aks holda platforma egasining kaliti cheksiz sarflanib ketardi.
-const AI_LIMITS = { photo: Number(process.env.AI_FREE_PHOTO || 20), tts: Number(process.env.AI_FREE_TTS || 3) };
+// photoBg — AI fon rasmi (pullik rasm modeli, ~$0.034–0.045 dona): o'z kaliti yo'q do'konlarga kuniga oz.
+const AI_LIMITS = { photo: Number(process.env.AI_FREE_PHOTO || 20), photoBg: Number(process.env.AI_FREE_PHOTO_BG || 3), tts: Number(process.env.AI_FREE_TTS || 3) };
 export const AI_LIMIT_MSG = "Bugungi bepul AI limiti tugadi. Cheksiz ishlatish uchun kassada Sozlamalar → AI bo'limiga o'z Gemini kalitingizni qo'ying.";
 async function aiKey(kind) {
   const own = await db.doc('private/ai').get().then(d => (d.exists ? String(d.data().aiKey || '').trim() : '')).catch(() => '');

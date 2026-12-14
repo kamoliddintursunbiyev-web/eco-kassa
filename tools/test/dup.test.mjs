@@ -109,12 +109,16 @@ function fakeDb(seed) {
   };
 }
 
-async function harness(products, { codes = [], ai = null } = {}) {
+async function harness(products, { codes = [], ai = null, ctx = {} } = {}) {
   const seed = { "meta/settings": { imgBg: "#ffffff" }, "meta/botAdmins": { ids: [7], info: { 7: { staff: "Kamol" } } } };
   for (const p of products) { const { id, ...d } = p; seed[`products/${id}`] = d; }
   const db = fakeDb(seed), sent = [];
   const jpg = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#ccc" } }).jpeg().toBuffer();
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: true, result: { message_id: 2, photo: [{ file_id: "pv" }] } }) });
+  // Rasm (Buffer) Telegram'ga fetch bilan ketadi — uning izohi va tugmalari ham «sent» ga yoziladi.
+  globalThis.fetch = async (url, o) => {
+    if (o && o.body instanceof FormData) sent.push({ chat: o.body.get("chat_id"), text: o.body.get("caption"), kb: JSON.parse(o.body.get("reply_markup") || "null") });
+    return { ok: true, json: async () => ({ ok: true, result: { message_id: 2, photo: [{ file_id: "pv" }] } }) };
+  };
   const h = {
     db, sent, codes,
     text: () => sent.map((s) => s.text).join("\n---\n"),
@@ -130,6 +134,7 @@ async function harness(products, { codes = [], ai = null } = {}) {
     readCodes: async () => h.codes,
     cleanPhoto: async (buf) => ({ jpg: buf, cover: 0.4 }),
     aiRead: async () => ai,
+    ...ctx,
   });
   const from = { id: 7 }, chat = 7;
   h.msg = (m) => npMessage({ chat: { id: chat }, from, ...m }, new Set(["📊 Bugun"]));
@@ -374,4 +379,77 @@ test("/kod: kodi yo'q tovarga birinchi kod asosiy bo'ladi; noma'lum nom — topi
   const d = h.products().find((x) => x.id === "d");
   assert.equal(d.barcode, "1234567");
   assert.deepEqual(d.barcodes, []);
+});
+
+// ---------------- Bezakli rasm: fon + yozuv (tovar o'zgarmaydi) ----------------
+function designCtx(over = {}) {
+  const calls = { bg: 0, design: [], mask: 0 };
+  const ctx = {
+    cleanPhoto: async (buf, o) => { if (o.objMask) { await o.objMask(Buffer.from("j"), 10, 10); } return { jpg: buf, cover: 0.4, cut: Buffer.from("cut"), handOff: !!o.objMask }; },
+    objectMask: async () => { calls.mask++; return Buffer.alloc(100, 255); },
+    background: async () => { calls.bg++; return Buffer.from("bg" + calls.bg); },
+    designPhoto: async (cut, o) => { calls.design.push({ cut: String(cut), bg: o.bg && String(o.bg), lines: o.lines }); return Buffer.from("design"); },
+    ...over,
+  };
+  return { ctx, calls };
+}
+const benefitsAi = { name: "Nivea qo'l kremi 75 ml", cat: "Krem", barcode: "", benefits: ["Qo'l terisini yumshatadi", "Quruqlikdan saqlaydi"] };
+
+test("rasm: qo'l olib tashlanadi, keyin tovarga mos fon va qadoqdagi afzalliklar yozuvi taklif qilinadi", async () => {
+  const { ctx, calls } = designCtx();
+  const h = await harness(P, { ai: benefitsAi, ctx });
+  await h.start();
+  await h.msg(photo);
+  assert.equal(calls.mask, 1);
+  assert.match(h.last().text, /Ushlab turgan qo'l olib tashlandi/);
+  await h.cb("np:ok");
+  assert.match(h.last().text, /Bezakli rasm[\s\S]*Qo'l terisini yumshatadi[\s\S]*Quruqlikdan saqlaydi[\s\S]*to'g'riligini tekshiring/);
+  assert.deepEqual(kbData(h.last()).slice(0, 4), ["np:dz_ok", "np:dz_re", "np:dz_txt", "np:dz_white"]);
+  assert.deepEqual(calls.design[0], { cut: "cut", bg: "bg1", lines: ["Qo'l terisini yumshatadi", "Quruqlikdan saqlaydi"] });
+  // Yozuvni o'zgartirish: fon qayta yaratilmaydi (pul ketmaydi)
+  await h.cb("np:dz_txt");
+  await h.msg({ text: "Yumshatadi\nTez singadi" });
+  assert.equal(calls.bg, 1);
+  assert.deepEqual(calls.design[1].lines, ["Yumshatadi", "Tez singadi"]);
+  // Boshqa fon — yangi fon
+  await h.cb("np:dz_re");
+  assert.equal(calls.bg, 2);
+  assert.equal(calls.design[2].bg, "bg2");
+  await h.cb("np:dz_ok");
+  assert.match(h.last().text, /Tovar nomi/);
+  assert.equal(h.draft().useDesign, true);
+  await h.cb("np:name_ai");
+  await h.msg({ text: ean("478010101010") }); await h.cb("np:bc_done");
+  await h.msg({ text: "Krem" }); await h.msg({ text: "20000" }); await h.msg({ text: "30000" }); await h.msg({ text: "2" }); await h.cb("np:exp_skip");
+  assert.match(h.last().text, /Rasm: bezakli/);
+  const designUrl = h.draft().imgDesign;
+  await h.cb("np:save");
+  const p = prod(h, "Nivea qo'l kremi 75 ml");
+  assert.equal(p.img, designUrl);
+  assert.equal(p.imgClean, true);
+});
+
+test("rasm: AI fon chiqmasa — oddiy chiroyli fon bilan baribir bezakli rasm; «Oddiy oq fon» eski fonsiz rasmni qoldiradi", async () => {
+  const { ctx, calls } = designCtx({ background: async () => null });
+  const h = await harness(P, { ai: benefitsAi, ctx });
+  await h.start(); await h.msg(photo); await h.cb("np:ok");
+  assert.match(h.last().text, /AI fon chiqmadi/);
+  assert.equal(calls.design[0].bg, null);
+  await h.cb("np:dz_white");
+  assert.equal(h.draft().useDesign, false);
+  assert.match(h.last().text, /Tovar nomi/);
+});
+
+test("rasm: «Yozuvsiz» (-) — yozuvsiz bezakli rasm; dizayn xato bersa — oddiy oqimga o'tadi", async () => {
+  const { ctx, calls } = designCtx();
+  const h = await harness(P, { ai: benefitsAi, ctx });
+  await h.start(); await h.msg(photo); await h.cb("np:ok");
+  await h.cb("np:dz_txt"); await h.msg({ text: "-" });
+  assert.deepEqual(calls.design[1].lines, []);
+  assert.match(h.last().text, /Yozuvsiz/);
+  const bad = designCtx({ designPhoto: async () => { throw new Error("sharp"); } });
+  const h2 = await harness(P, { ai: benefitsAi, ctx: bad.ctx });
+  await h2.start(); await h2.msg(photo); await h2.cb("np:ok");
+  assert.match(h2.last().text, /Tovar nomi/);
+  assert.ok(!h2.draft().useDesign);
 });

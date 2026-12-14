@@ -1,7 +1,8 @@
 // «➕ Yangi tovar» — rahbar botga rasm tashlaydi, bot fonni kesadi, nomini AI bilan taklif qiladi,
 // shtrix-kod, toifa, kelish/sotish narxi, soni va muddatni so'rab, tovarni kassaga to'liq kiritadi.
 // Qoralama Firestore'da botDrafts/{tgId} da turadi — server qayta ishga tushsa ham yo'qolmaydi.
-import { cleanPhoto, squareOriginal, toDataUrl, readCodes, eanCheck, eanValid } from './photo.js';
+import { cleanPhoto, squareOriginal, toDataUrl, readCodes, eanCheck, eanValid, designPhoto } from './photo.js';
+import { objectMask, background, cleanLines } from './photoai.js';
 import { codesOf, codeOwner, nameTwin, nameKey } from './dup.js';
 
 let C; // index.js dan: db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL
@@ -16,6 +17,8 @@ export const KD_BTN = '🔢 Kod qo\'shish';
 export const MAX_CODES = 5;
 const D = id => C.db.doc(`botDrafts/${id}`);
 const aiJobs = new Map(); // tgId -> Promise (rasmdan nom o'qish)
+// Bezakli rasm uchun xotirada: kesilgan tovar (shaffof PNG) va tanlangan fon. Server qayta ishga tushsa — asl rasmdan qayta kesiladi.
+const cuts = new Map(), bgs = new Map();
 
 // ---------- Telegram yordamchilari ----------
 async function sendPhoto(chat, photo, caption, kb) {
@@ -115,6 +118,10 @@ async function gemKey() {
   if (!key) { const d = await C.db.doc('private/ai').get(); key = d.exists ? String(d.data().aiKey || '').trim() : ''; }
   return key;
 }
+async function bgKey() {
+  if (C.aiKey) return (await C.aiKey('photoBg')) || '';  // AI fon pullik: boshqa do'konlarga platforma kaliti bilan kuniga oz
+  return gemKey();
+}
 async function pickModel(key) {
   if (gemModel) return gemModel;
   try {
@@ -127,16 +134,17 @@ async function pickModel(key) {
   } catch (e) { console.error('gemini models', e.message); }
   return (gemModel = 'gemini-2.5-flash');
 }
-async function aiRead(buf) {
-  const key = await gemKey(); if (!key) return null;
+async function aiRead(buf, key0) {
+  const key = key0 || await gemKey(); if (!key) return null;
   const prods = await productsLite();
   const cats = [...new Set(prods.map(p => p.cat).filter(Boolean))].slice(0, 40);
   const examples = prods.map(p => p.name).filter(Boolean).slice(-25);
   const prompt = `Bu O'zbekistondagi ${new URL(import.meta.url).search ? '' : 'kosmetika va parfyumeriya '}do'konidagi tovar rasmi.
-Faqat JSON qaytar: {"name": "...", "cat": "...", "barcode": "..."}.
+Faqat JSON qaytar: {"name": "...", "cat": "...", "barcode": "...", "benefits": ["...", "..."]}.
 - name: qadoqda yozilgan nom, lotin harflarida, avval brend, keyin mahsulot turi o'zbekcha, oxirida hajmi/og'irligi (masalan: "SABER Keratin shampun 400 ml"). Qadoqda o'qilmasa — bo'sh qoldir.
 - cat: shu toifalardan eng mosi: ${JSON.stringify(cats)}. Hech biri mos kelmasa — qisqa yangi toifa o'zbekcha.
 - barcode: rasmda shtrix-kod raqamlari aniq ko'rinsa — faqat raqamlar, aks holda bo'sh.
+- benefits: xaridorga qisqa foydali ma'lumot, 2-3 ta, o'zbekcha lotin, har biri 35 belgigacha (masalan: "Qo'l terisini yumshatadi", "Quruqlikdan saqlaydi", "Hajmi 75 ml"). FAQAT qadoqda yozilgan yoki shu turdagi tovar uchun aniq ma'lum xususiyatlar; davolaydi degan tibbiy va'dalar, raqamli foizlar, o'ylab topilgan da'volar yo'q. Ishonchsiz bo'lsa — bo'sh ro'yxat.
 Do'kondagi boshqa tovar nomlari (uslub uchun): ${JSON.stringify(examples)}`;
   const model = await pickModel(key);
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25e3);
@@ -150,7 +158,7 @@ Do'kondagi boshqa tovar nomlari (uslub uchun): ${JSON.stringify(examples)}`;
     const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('');
     const o = JSON.parse(txt.replace(/^```json|```$/g, '').trim());
     const bc = String(o.barcode || '').replace(/\D/g, '');
-    return { name: String(o.name || '').trim().slice(0, 120), cat: String(o.cat || '').trim().slice(0, 40), barcode: eanValid(bc) ? bc : '' };
+    return { name: String(o.name || '').trim().slice(0, 120), cat: String(o.cat || '').trim().slice(0, 40), barcode: eanValid(bc) ? bc : '', benefits: cleanLines(o.benefits) };
   } catch (e) { console.error('ai read', e.message); return null; }
   finally { clearTimeout(t); }
 }
@@ -213,12 +221,17 @@ async function onPhoto(chat, from, fileId, noAi) {
     await save(from.id, { step: 'photo', dupHit: hit.code });
     return C.send(chat, dupText(hit) + '\n\n📷 Boshqa tovar qo\'shmoqchi bo\'lsangiz — uning rasmini yuboring.', ik([cancelRow]));
   }
-  await save(from.id, { photoCode: photoCodes.length === 1 ? photoCodes[0] : '', dupHit: '' });
-  if (!noAi) aiJobs.set(from.id, (C.aiRead || aiRead)(buf).catch(() => null));
+  await save(from.id, { photoCode: photoCodes.length === 1 ? photoCodes[0] : '', dupHit: '', useDesign: false, imgDesign: null, pvDesign: '', dzLines: null });
+  const key = C.aiRead ? '' : await gemKey().catch(() => '');
+  if (!noAi) aiJobs.set(from.id, (C.aiRead || aiRead)(buf, key).catch(() => null));
   const st = await C.db.doc('meta/settings').get(); const bg = (st.exists && st.data().imgBg) || '#ffffff';
   const orig = await squareOriginal(buf, bg);
-  let clean = null, cover = 0;
-  try { ({ jpg: clean, cover } = await (C.cleanPhoto || cleanPhoto)(buf, { baseUrl: C.KASSA_URL, bg })); } catch (e) { console.error('clean', e.message); }
+  let clean = null, cover = 0, cut = null, handOff = false;
+  cuts.delete(from.id); bgs.delete(from.id);
+  try {
+    ({ jpg: clean, cover, cut, handOff } = await (C.cleanPhoto || cleanPhoto)(buf, { baseUrl: C.KASSA_URL, bg, objMask: (key || C.objectMask) ? (jpg, W, H) => (C.objectMask || objectMask)(jpg, W, H, key) : null }));
+  } catch (e) { console.error('clean', e.message); }
+  if (cut) cuts.set(from.id, cut);
   if (wait && wait.ok) C.tg('deleteMessage', { chat_id: chat, message_id: wait.result.message_id }).catch(() => {});
   const imgOrig = await toDataUrl(orig);
   if (!clean) {
@@ -227,8 +240,44 @@ async function onPhoto(chat, from, fileId, noAi) {
   }
   const imgClean = await toDataUrl(clean);
   const warn = cover > 0.85 ? '\n\n⚠️ <i>Fon to\'liq kesilmagan bo\'lishi mumkin. Yoqmasa — «Asl rasm» yoki qayta suratga oling.</i>' : '';
-  const r = await sendPhoto(chat, clean, `✂️ <b>Fon kesildi.</b> Rasm yaxshimi?${warn}`, ik([[{ text: '✅ Yaxshi', callback_data: 'np:ok' }, { text: '🖼 Asl rasm', callback_data: 'np:orig' }], [{ text: '📷 Qayta suratga olish', callback_data: 'np:retake' }], cancelRow]));
+  const hand = handOff ? '\n✋ <i>Ushlab turgan qo\'l olib tashlandi.</i>' : '';
+  const r = await sendPhoto(chat, clean, `✂️ <b>Fon kesildi.</b>${hand} Rasm yaxshimi?${warn}`, ik([[{ text: '✅ Yaxshi', callback_data: 'np:ok' }, { text: '🖼 Asl rasm', callback_data: 'np:orig' }], [{ text: '📷 Qayta suratga olish', callback_data: 'np:retake' }], cancelRow]));
   await save(from.id, { step: 'photoOk', imgClean, imgOrig, pvClean: fileIdOf(r), pvOrig: '', origFile: fileId });
+}
+
+// Bezakli rasm: tovarga mos fon (Gemini rasm modeli, bo'lmasa — gradient) + qisqa yozuv. Tovar o'zi o'zgarmaydi.
+async function makeDesign(chat, id, { newBg = false } = {}) {
+  const d = await draft(id);
+  const skip = () => (d.edit ? showCard(chat, id) : askName(chat, id));
+  let cut = cuts.get(id);
+  if (!cut && d.origFile) {
+    try { const st = await C.db.doc('meta/settings').get(); ({ cut } = await (C.cleanPhoto || cleanPhoto)(await download(d.origFile), { baseUrl: C.KASSA_URL, bg: (st.exists && st.data().imgBg) || '#ffffff' })); if (cut) cuts.set(id, cut); }
+    catch (e) { console.error('recut', e.message); }
+  }
+  if (!cut) return skip();
+  await C.tg('sendChatAction', { chat_id: chat, action: 'upload_photo' });
+  const wait = await C.send(chat, '🎨 Tovarga mos chiroyli fon va yozuv tayyorlanmoqda…');
+  let ai = d.ai; const job = aiJobs.get(id);
+  if (job) { ai = await job; aiJobs.delete(id); if (ai) await save(id, { ai }); }
+  const lines = Array.isArray(d.dzLines) ? d.dzLines : cleanLines(ai && ai.benefits);
+  let bg = newBg ? undefined : bgs.get(id);
+  if (bg === undefined) {
+    bg = null;
+    try { bg = await (C.background || background)(await bgKey(), { name: (ai && ai.name) || d.name, cat: (ai && ai.cat) || d.cat }); }
+    catch (e) { console.error('ai bg', e.message); }
+    bgs.set(id, bg);
+  }
+  let jpg = null;
+  try { jpg = await (C.designPhoto || designPhoto)(cut, { bg, lines }); } catch (e) { console.error('design', e.message); }
+  if (wait && wait.ok) C.tg('deleteMessage', { chat_id: chat, message_id: wait.result.message_id }).catch(() => {});
+  if (!jpg) return skip();
+  const imgDesign = await toDataUrl(jpg);
+  const cap = [`🎨 <b>Bezakli rasm</b> — kassa va Telegram do'konida shunday ko'rinadi.`,
+    lines.length ? `📝 Yozuv:\n${lines.map(t => '• ' + C.esc(t)).join('\n')}\n<i>Yozuv qadoqdagi ma'lumotdan olindi — to'g'riligini tekshiring.</i>` : '📝 Yozuvsiz.',
+    ...(bg ? [] : ['<i>AI fon chiqmadi (kalit yoki limit) — oddiy chiroyli fon qo\'yildi.</i>'])].join('\n\n');
+  const r = await sendPhoto(chat, jpg, cap, ik([[{ text: '✅ Shu rasm', callback_data: 'np:dz_ok' }, { text: '🔄 Boshqa fon', callback_data: 'np:dz_re' }],
+    [{ text: '✏️ Yozuvni o\'zgartirish', callback_data: 'np:dz_txt' }, { text: '⬜ Oddiy oq fon', callback_data: 'np:dz_white' }], cancelRow]));
+  await save(id, { step: 'design', imgDesign, pvDesign: fileIdOf(r), dzLines: lines, dzAi: !!bg });
 }
 
 async function askName(chat, id) {
@@ -365,7 +414,7 @@ function cardText(d) {
     ...(d.price < d.cost ? ['⚠️ <b>Sotish narxi kelish narxidan past!</b>'] : []),
     `📦 Soni: ${C.money(d.qty)} dona`,
     `⏳ Muddat: ${d.exp ? dmy(d.exp) : '—'}`,
-    `🖼 Rasm: ${d.useOrig ? 'asl' : 'fonsiz'}`].join('\n');
+    `🖼 Rasm: ${d.useDesign && d.imgDesign ? 'bezakli (fon + yozuv)' : d.useOrig ? 'asl' : 'fonsiz'}`].join('\n');
 }
 async function showCard(chat, id) {
   await save(id, { step: 'confirm', edit: false });
@@ -374,7 +423,7 @@ async function showCard(chat, id) {
     [{ text: '✏️ Nomi', callback_data: 'np:e:name' }, { text: '✏️ Kodlar', callback_data: 'np:e:bc' }, { text: '✏️ Toifa', callback_data: 'np:e:cat' }],
     [{ text: '✏️ Narxlar', callback_data: 'np:e:cost' }, { text: '✏️ Soni', callback_data: 'np:e:qty' }, { text: '✏️ Muddat', callback_data: 'np:e:exp' }],
     [{ text: '📷 Rasm', callback_data: 'np:e:photo' }, ...cancelRow]]);
-  const pv = d.useOrig ? d.pvOrig : d.pvClean;
+  const pv = d.useDesign && d.pvDesign ? d.pvDesign : d.useOrig ? d.pvOrig : d.pvClean;
   if (pv) { const r = await sendPhoto(chat, pv, cardText(d), kb); if (r && r.ok) return r; }
   return C.send(chat, cardText(d), kb);
 }
@@ -387,10 +436,11 @@ async function doSave(chat, from) {
   if (twin) return showTwin(chat, id, twin, 'twinName');
   const codes = [...new Set([d.barcode, ...(d.extra || [])])];
   const who = await staffName(id), now = Date.now();
-  const img = d.useOrig || !d.imgClean ? d.imgOrig : d.imgClean;
+  const design = !!(d.useDesign && d.imgDesign);
+  const img = design ? d.imgDesign : d.useOrig || !d.imgClean ? d.imgOrig : d.imgClean;
   const ref = C.db.collection('products').doc();
   const p = { name: d.name, barcode: d.barcode, barcodes: codes.slice(1), cat: d.cat || '', cost: d.cost, price: d.price, qty: d.qty, min: 3, created: now, addedBy: 'bot' };
-  if (img) { p.img = img; if (!(d.useOrig || !d.imgClean)) p.imgClean = true; }
+  if (img) { p.img = img; if (design || !(d.useOrig || !d.imgClean)) p.imgClean = true; }
   if (d.exp) p.expiries = [{ d: d.exp, q: Math.max(1, d.qty || 1), ts: now }];
   // Tekshiruv va yozish bitta tranzaksiyada: ikki kishi bir vaqtda bir xil kodni qo'shsa ham faqat bittasi o'tadi.
   const log = C.db.collection('stockLog').doc();
@@ -407,7 +457,7 @@ async function doSave(chat, from) {
     await save(id, { edit: true, step: 'bc', dupHit: e.hit.code });
     return C.send(chat, dupText(e.hit), ik([cancelRow]));
   }
-  aiJobs.delete(id);
+  aiJobs.delete(id); cuts.delete(id); bgs.delete(id);
   return C.send(chat, `✅ <b>Saqlandi!</b> Tovar kassada paydo bo'ldi.\n${C.LINE}\n📦 ${C.esc(d.name)}\n🏷 ${C.money(d.price)} so'm · ${C.money(d.qty)} dona${codes.length > 1 ? `\n🔢 ${codes.length} ta kod — kassa har biri bilan topadi` : ''}${d.codeGen ? `\n\n🖨 Bu tovarga yangi kod berildi (<code>${d.barcode}</code>). Yorlig'ini kassada chiqaring: Tovarlar → «Yorliq».` : ''}`, ik([[{ text: '➕ Yana tovar qo\'shish', callback_data: 'np:again' }]]));
 }
 
@@ -457,7 +507,13 @@ export async function npMessage(m, reserved) {
   }
   if (text && (reserved.has(text) || (text.startsWith('/') && text !== '/bekor'))) return false;
   const id = from.id, s = d.step;
-  if (fid && (s === 'photo' || s === 'photoOk')) { await onPhoto(chat, from, fid, !!d.edit); return true; }
+  if (fid && (s === 'photo' || s === 'photoOk' || s === 'design')) { await onPhoto(chat, from, fid, !!d.edit); return true; }
+  if (s === 'design') { await C.send(chat, 'Rasm ostidagi tugmalardan birini bosing 👆'); return true; }
+  if (s === 'dzText') {
+    if (!text) { await C.send(chat, 'Yozuvni matn bilan yuboring yoki <b>-</b>.'); return true; }
+    await save(id, { dzLines: text === '-' ? [] : cleanLines(text) });
+    await makeDesign(chat, id); return true;
+  }
   if (s === 'photo') { await C.send(chat, '📷 Iltimos, tovarning <b>rasmini</b> yuboring.', ik([cancelRow])); return true; }
   if (s === 'photoOk') { await C.send(chat, 'Yuqoridagi tugmalardan birini bosing 👆 yoki yangi rasm yuboring.'); return true; }
   if (s === 'name') {
@@ -515,7 +571,14 @@ export async function npCallback(q) {
   const d = await draft(id);
   if (data === 'np:cancel') { if (d) await D(id).delete(); aiJobs.delete(id); return C.send(chat, '❌ Bekor qilindi.', C.adminKb); }
   if (!d) return C.send(chat, 'Bu qoralama endi yo\'q. Yangisini boshlash: /yangi');
-  if (data === 'np:ok' && d.step === 'photoOk') { await save(id, { useOrig: false }); return d.edit ? showCard(chat, id) : askName(chat, id); }
+  if (data === 'np:ok' && d.step === 'photoOk') { await save(id, { useOrig: false }); return makeDesign(chat, id); }
+  if (data === 'np:dz_ok' && d.step === 'design') { await save(id, { useDesign: true }); return d.edit ? showCard(chat, id) : askName(chat, id); }
+  if (data === 'np:dz_white' && d.step === 'design') { await save(id, { useDesign: false }); return d.edit ? showCard(chat, id) : askName(chat, id); }
+  if (data === 'np:dz_re' && d.step === 'design') return makeDesign(chat, id, { newBg: true });
+  if (data === 'np:dz_txt' && d.step === 'design') {
+    await save(id, { step: 'dzText' });
+    return C.send(chat, '✏️ Rasm ostidagi <b>yozuvni</b> yuboring — har bir afzallik alohida qatorda, 3 qatorgacha.\n<i>Masalan:\nQo\'l terisini yumshatadi\nQuruqlikdan saqlaydi</i>\n\nYozuvsiz kerak bo\'lsa — <b>-</b> yuboring.', ik([cancelRow]));
+  }
   if (data === 'np:orig' && d.step === 'photoOk') {
     let pvOrig = d.pvOrig;
     if (!pvOrig && d.origFile) { try { const buf = await download(d.origFile); const st = await C.db.doc('meta/settings').get(); const r = await sendPhoto(chat, await squareOriginal(buf, (st.exists && st.data().imgBg) || '#ffffff'), '🖼 Asl rasm ishlatiladi.'); pvOrig = fileIdOf(r); } catch (e) { console.error(e.message); } }
