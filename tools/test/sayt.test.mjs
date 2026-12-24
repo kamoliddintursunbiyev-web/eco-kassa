@@ -1,4 +1,5 @@
 // Rasmiy sayt: uchala til bir xil tuzilishda, havolalar va fayllar joyida.
+import { appSrc } from './app-src.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ test("uchala tilda matnlar to'liq", () => {
 
 test("aloqa raqami sayt va kassada bir xil", () => {
   assert.match(PHONE.replace(/ /g, ""), /^\+998\d{9}$/);
-  assert.ok(fs.readFileSync(new URL("src/app.js", root), "utf8").includes(`var SALES_PHONE = "${PHONE}"`));
+  assert.ok(appSrc.includes(`var SALES_PHONE = "${PHONE}"`));
 });
 
 test("narxlar hamma tilda bir xil", () => {

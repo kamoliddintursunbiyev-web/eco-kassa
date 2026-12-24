@@ -115,7 +115,7 @@ async function handleSignup(doc) {
 }
 
 // Platforma egasiga xabar (asosiy bot orqali)
-const SALES_PHONE = '+998 93 270 47 17';   // src/app.js SALES_PHONE bilan bir xil
+const SALES_PHONE = '+998 93 270 47 17';   // src/app/ SALES_PHONE bilan bir xil
 const day = ts => new Date(ts).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' });
 async function tgSend(token, chat_id, text, reply_markup) {
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },

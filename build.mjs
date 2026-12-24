@@ -15,7 +15,9 @@ const shell = read("./src/shell.html");
 const styles = read("./src/styles.css");
 const head = read("./src/vendor/firebase-head.js"); // Firebase SDK (siqilgan, tegilmaydi)
 const tail = read("./src/vendor/firebase-tail.js");
-const app = read("./src/app.js"); // ilovaning o'zi — shu faylni tahrirlang
+// ilovaning o'zi: src/app/ dagi bo'limlar fayl nomi tartibida bitta matnga ulanadi
+const app = fs.readdirSync(new URL("./src/app/", import.meta.url)).filter((f) => f.endsWith(".js")).sort()
+  .map((f) => read("./src/app/" + f)).join("");
 
 // Faqat ichki (lokal) nomlar qisqartiriladi; yuqori darajadagi nomlar o'zgarmaydi,
 // chunki ilova Firebase bilan bitta umumiy blok ichida ishlaydi.

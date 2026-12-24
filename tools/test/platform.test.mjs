@@ -1,3 +1,4 @@
+import { appSrc } from './app-src.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scoped, slug, validateSignup, extendUntil, daysLeft, platformCommand, platformCallback, shopsKeyboard, remindStage, DAY } from '../../bot/platform.js';
@@ -118,6 +119,6 @@ test('narx hamma joyda bir xil', async () => {
   const { readFileSync } = await import('node:fs');
   const { PRICE_USD } = await import('../../bot/platform.js');
   const { LANGS } = await import('../../src/sayt/text.mjs');
-  assert.ok(readFileSync(new URL('../../src/app.js', import.meta.url), 'utf8').includes(`var PRICE_USD = ${PRICE_USD};`));
+  assert.ok(appSrc.includes(`var PRICE_USD = ${PRICE_USD};`));
   for (const t of Object.values(LANGS)) assert.ok(t.price.h.includes(` ${PRICE_USD} `) && t.ctaNote.includes(`$${PRICE_USD}`), t.name);
 });

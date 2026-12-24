@@ -1,7 +1,8 @@
 // Takror tovar: bitta shtrix-kod — bitta tovar. Uch yo'l tekshiriladi:
 //   1) Telegram chat (shunchaki rasm tashlash) va 2) «➕ Yangi tovar» tugmasi — bot/newprod.js, soxta Firestore bilan;
-//   3) kassa / mini app — src/app.js dagi prodDupOf bot/dup.js bilan bir xil natija berishi;
+//   3) kassa / mini app — src/app/ dagi prodDupOf bot/dup.js bilan bir xil natija berishi;
 //   + server qo'riqchisi (newcomerDup) va /takror, /tovarlar matnlari.
+import { appSrc } from './app-src.mjs';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -57,7 +58,7 @@ test("/takror va /tovarlar: takror kodlar ko'rinadi", () => {
 });
 
 test("kassa / mini app: prodDupOf bot qoidasi bilan bir xil", () => {
-  const src = fs.readFileSync(new URL("../../src/app.js", import.meta.url), "utf8");
+  const src = appSrc;
   const part = src.slice(src.indexOf("/* @dup-start"), src.indexOf("/* @dup-end */"));
   assert.ok(part.includes("function prodDupOf") && part.includes("function prodNameTwin"));
   const make = new Function("activeProducts", "hasBc", part + "\nreturn { prodDupOf, prodNameTwin, prodNameKey };");
@@ -266,8 +267,8 @@ test("«➕ Yangi tovar»: 3 xil kod (yozib, rasm bilan) — hammasi saqlanadi, 
   assert.deepEqual(p.barcodes, [c2, c3]);                     // kassadagi kabi: asosiy + qo'shimchalar
   const all = h.products();
   for (const c of [c1, c2, c3]) assert.equal(codeOwner(all, [c]).product.name, "Kokos sovun 90 g", c);
-  // Kassa (src/app.js) ham shu tovarni har qaysi kod bilan topadi: bcs/hasBc bilan tekshiramiz.
-  const src = fs.readFileSync(new URL("../../src/app.js", import.meta.url), "utf8");
+  // Kassa (src/app/) ham shu tovarni har qaysi kod bilan topadi: bcs/hasBc bilan tekshiramiz.
+  const src = appSrc;
   const k = new Function(src.slice(src.indexOf("function bcs(p)"), src.indexOf("function bcSplit(")) + "\nreturn { bcs, hasBc };")();
   assert.deepEqual(k.bcs(p), [c1, c2, c3]);
   for (const c of [c1, c2, c3]) assert.ok(k.hasBc(p, c));

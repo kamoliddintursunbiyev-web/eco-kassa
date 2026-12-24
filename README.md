@@ -7,7 +7,7 @@ Ma'lumotlar Firebase (Firestore) da, internetsiz ham ishlaydi va internet qaytga
 
 | Joy | Nima |
 |---|---|
-| `src/app.js` | **Kassa ilovasining kodi — o'zgarishlar shu yerda qilinadi** |
+| `src/app/` | **Kassa ilovasining kodi, bo'limlarga ajratilgan (01-… 13-…) — o'zgarishlar shu yerda** |
 | `src/styles.css` | Asosiy dizayn (CSS) |
 | `src/shell.html` | Sahifa skeleti (yon menyu, sarlavha) |
 | `src/vendor/` | Firebase SDK (siqilgan, qo'l tegizilmaydi) |
@@ -23,7 +23,7 @@ Ma'lumotlar Firebase (Firestore) da, internetsiz ham ishlaydi va internet qaytga
 
 ```bash
 npm install          # bir marta
-# src/app.js yoki src/styles.css ni tahrirlang
+# src/app/*.js yoki src/styles.css ni tahrirlang
 npm run build        # index.html qayta yig'iladi
 npm run check        # e'lon qilinmagan nom / sintaksis tekshiruvi
 npm test             # do'kon mantig'i va bot buyurtma oqimi testlari
@@ -69,7 +69,7 @@ Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi ve
 
 1. Yangi odamga rasmiy sayt havolasini yuboring (`sayt/`): «Do'konni ochish» → nom, telefon → o'z login/paroli. 30 kun bepul.
 2. Har do'konning ma'lumoti alohida: `shops/<id>/...` (tovar, ombor, mijoz, qarz, xodim, hisobot, bot). Bir do'kon boshqasinikini ko'rmaydi.
-3. Asosiy botda `/dokonlar`: do'konni tanlab, to'lovdan keyin 1/3/6/12 oyga uzaytirasiz yoki to'xtatasiz. Narx: oyiga 10 $ (`PRICE_USD`: `bot/platform.js` va `src/app.js`; sayt: `src/sayt/text.mjs`).
+3. Asosiy botda `/dokonlar`: do'konni tanlab, to'lovdan keyin 1/3/6/12 oyga uzaytirasiz yoki to'xtatasiz. Narx: oyiga 10 $ (`PRICE_USD`: `bot/platform.js` va `src/app/`; sayt: `src/sayt/text.mjs`).
 4. Muddat tugashiga 3 kun qolganda va tugaganda platforma egasiga va do'kon rahbariga xabar boradi; do'kon egasi kassada
    «Obunani uzaytirish»ni bossa, so'rov (`payReq/<id>`) platforma egasiga tugmalar bilan keladi.
 5. Egasining telefoni `shops/<id>/private/owner` da (yopiq); ochiq kartada faqat nom, muddat va reja turadi.

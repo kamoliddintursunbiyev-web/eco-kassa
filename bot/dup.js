@@ -1,5 +1,5 @@
 // Takror tovar: bitta shtrix-kod — bitta tovar. Bot (rasm/chat/«➕ Yangi tovar») va server qo'riqchisi shu
-// faylni ishlatadi; kassa (src/app.js) ichida xuddi shu qoida «prodDupOf» bilan takrorlangan (test bilan solishtiriladi).
+// faylni ishlatadi; kassa (src/app/) ichida xuddi shu qoida «prodDupOf» bilan takrorlangan (test bilan solishtiriladi).
 
 /** Tovarning barcha shtrix-kodlari (asosiy + qo'shimcha), takrorsiz. */
 export const codesOf = p => [...new Set([p && p.barcode, ...((p && p.barcodes) || [])]

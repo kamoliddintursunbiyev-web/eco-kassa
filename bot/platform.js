@@ -1,7 +1,7 @@
 // Ko'p do'konli platforma: umumiy yordamchilar (index.js va testlar uchun).
 export const TRIAL_DAYS = 30;
 export const DAY = 864e5;
-export const PRICE_USD = 10;   // oylik obuna; src/app.js da ham shu son
+export const PRICE_USD = 10;   // oylik obuna; src/app/ da ham shu son
 
 /** Firestore'ning shu do'kon ichidagi ko'rinishi: doc('meta/settings') → shops/<id>/meta/settings. */
 export function scoped(db, prefix) {

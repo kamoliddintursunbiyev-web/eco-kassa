@@ -2,7 +2,7 @@
 // Faqat dasturda bor imkoniyatlar yoziladi.
 export const BASE = "https://kamoliddintursunbiyev-web.github.io/eco-kassa/";
 
-// Ochiq aloqa raqami (egasi ruxsati bilan). Kassadagi nusxasi: src/app.js SALES_PHONE.
+// Ochiq aloqa raqami (egasi ruxsati bilan). Kassadagi nusxasi: src/app/ SALES_PHONE.
 export const PHONE = "+998 93 270 47 17";
 
 export const LANGS = {
