@@ -49,6 +49,8 @@ Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi ve
   Tovarning 2-3 xil shtrix-/QR kodi bo'lsa (boshqa partiya, boshqa zavod): birinchi koddan keyin bot «yana kod bormi?» deb so'raydi
   (rasm yoki raqam; rasmda bir nechta kod bo'lsa — «Hammasi shu tovarniki»). Ko'pi bilan 5 ta kod; asosiysi `barcode`, qolgani `barcodes`.
   Shu nomli tovar bor-u, kodi boshqa bo'lsa — «🔗 Ha, shu — yangi kodini unga qo'shish» tugmasi yangi tovar ochmasdan kodni bor tovarga qo'shadi.
+  Rasm ishlari alohida jarayonda bajariladi (`bot/photoproc.js` → `bot/photoworker.js`) va 5 daqiqa ish bo'lmasa u yopiladi
+  (`PHOTO_IDLE_MS`): model ishlagach ~350 MB xotira oladi va uni faqat jarayon yopilganda qaytaradi.
   Rasm: fonni u2netp kesadi, Gemini esa «faqat tovar» niqobini beradi — ikkalasining kesishmasi tovarni ushlab turgan
   qo'lni olib tashlaydi (tovar piksellari o'zgarmaydi). Keyin «🎨 Bezakli rasm»: tovarga mos fon (Gemini rasm modeli, ~$0.034–0.045
   dona; bo'lmasa — tovar rangidan gradient) va qadoqdagi 2-3 afzallik yozuvi (`bot/assets/GolosText.ttf`, OFL). Tugmalar:

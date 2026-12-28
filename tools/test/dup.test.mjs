@@ -8,7 +8,7 @@ import test from "node:test";
 import sharp from "../../bot/node_modules/sharp/lib/index.js";
 import { codeOwner, codesOf, dupGroups, dupReport, nameKey, nameTwin, newcomerDup, productsCsv } from "../../bot/dup.js";
 import { initNewProd, npCallback, npMessage, npStart, kdStart, kdMessage, kdCallback, MAX_CODES } from "../../bot/newprod.js";
-import { eanCheck } from "../../bot/photo.js";
+import { eanCheck } from "../../bot/ean.js";
 const ean = (d12) => d12 + eanCheck(d12);
 
 const P = [

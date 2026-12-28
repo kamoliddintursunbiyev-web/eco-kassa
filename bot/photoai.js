@@ -5,7 +5,7 @@
 //      shuning uchun qadoq, yozuv va rang AI tomonidan qayta chizilmaydi.
 // Narx (Gemini API, 2026-12): niqob — matn modeli, bir rasmga taxminan $0.001; fon — rasm modeli, bir rasmga ~$0.034–0.045
 // (rasm modellarining bepul limiti yo'q). Fon yaratilmasa (kalit bepul, model yo'q, xato) — oddiy chiroyli gradient fon.
-import sharp from 'sharp';
+// sharp faqat niqob yasalganda (rasm jarayonida) yuklanadi — server xotirasini band qilmasin.
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -90,6 +90,7 @@ export function polyPx(poly, box, W, H) {
 
 /** Bitta bo'lakdan W×H bir kanalli niqob (0/255), biroz kengaytirilgan (u2net chetlari qirqilmasin). */
 export async function itemMask(item, W, H) {
+  const { default: sharp } = await import('sharp');
   const bx = boxPx(item.box_2d, W, H);
   let layer;
   if (typeof item.mask === 'string' && /^data:image\/png;base64,/.test(item.mask)) {
