@@ -1,8 +1,9 @@
 // «➕ Yangi tovar» — rahbar botga rasm tashlaydi, bot fonni kesadi, nomini AI bilan taklif qiladi,
 // shtrix-kod, toifa, kelish/sotish narxi, soni va muddatni so'rab, tovarni kassaga to'liq kiritadi.
 // Qoralama Firestore'da botDrafts/{tgId} da turadi — server qayta ishga tushsa ham yo'qolmaydi.
-import { cleanPhoto, squareOriginal, toDataUrl, readCodes, eanCheck, eanValid, designPhoto } from './photo.js';
-import { objectMask, background, cleanLines } from './photoai.js';
+import { cleanPhoto, squareOriginal, toDataUrl, readCodes, designPhoto } from './photoproc.js';
+import { eanCheck, eanValid } from './ean.js';
+import { background, cleanLines } from './photoai.js';
 import { codesOf, codeOwner, nameTwin, nameKey } from './dup.js';
 
 let C; // index.js dan: db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL
@@ -229,7 +230,7 @@ async function onPhoto(chat, from, fileId, noAi) {
   let clean = null, cover = 0, cut = null, handOff = false;
   cuts.delete(from.id); bgs.delete(from.id);
   try {
-    ({ jpg: clean, cover, cut, handOff } = await (C.cleanPhoto || cleanPhoto)(buf, { baseUrl: C.KASSA_URL, bg, objMask: (key || C.objectMask) ? (jpg, W, H) => (C.objectMask || objectMask)(jpg, W, H, key) : null }));
+    ({ jpg: clean, cover, cut, handOff } = await (C.cleanPhoto || cleanPhoto)(buf, { baseUrl: C.KASSA_URL, bg, maskKey: key, objMask: C.objectMask ? (jpg, W, H) => C.objectMask(jpg, W, H, key) : null }));
   } catch (e) { console.error('clean', e.message); }
   if (cut) cuts.set(from.id, cut);
   if (wait && wait.ok) C.tg('deleteMessage', { chat_id: chat, message_id: wait.result.message_id }).catch(() => {});

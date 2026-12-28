@@ -1,9 +1,13 @@
 // Tovar rasmi: orqa fonni kesish (kassadagi bilan bir xil u2netp modeli), shtrix-kodni o'qish.
-// Model kassa saytidan bir marta yuklab olinadi va xotirada saqlanadi (repo'da ikki marta saqlamaslik uchun).
+// Model kassa saytidan bir marta yuklab olinadi va vaqtinchalik papkada saqlanadi (repo'da ikki marta saqlamaslik uchun).
+// Diqqat: bu fayl faqat rasm jarayonida (photoworker.js) yuklanadi; server photoproc.js orqali chaqiradi.
 import sharp from 'sharp';
 import * as ort from 'onnxruntime-web';
 import { readBarcodes, prepareZXingModule } from 'zxing-wasm/reader';
 import { readFileSync } from 'node:fs';
+import { readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 // Shtrix-kod o'quvchi wasm'ni internetdan emas, o'zimizdagi node_modules'dan oladi.
@@ -14,14 +18,21 @@ try {
 
 ort.env.wasm.numThreads = 1;
 
+// Rasm jarayoni har ochilganda modelni internetdan qayta yuklamasin: birinchi yuklangani vaqtinchalik papkada turadi.
+const SEG_FILE = join(tmpdir(), 'eco-kassa-u2netp.onnx');
+const segSession = buf => ort.InferenceSession.create(new Uint8Array(buf), { executionProviders: ['wasm'] });
 let segP = null;
 export function segModel(baseUrl) {
   if (segP) return segP;
   segP = (async () => {
+    const saved = await readFile(SEG_FILE).catch(() => null);
+    if (saved) try { return await segSession(saved); } catch (e) { console.error('model fayli buzuq, qayta yuklanadi', e.message); await rm(SEG_FILE, { force: true }).catch(() => {}); }
     const r = await fetch(new URL('ai/u2netp.onnx', baseUrl).href);
     if (!r.ok) throw new Error('model yuklanmadi: HTTP ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer());
-    return ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+    const buf = Buffer.from(await r.arrayBuffer()), s = await segSession(buf);
+    const part = `${SEG_FILE}.${process.pid}`;
+    await writeFile(part, buf).then(() => rename(part, SEG_FILE)).catch(e => console.error('model saqlanmadi', e.message));
+    return s;
   })();
   segP.catch(() => { segP = null; });
   return segP;
@@ -216,14 +227,4 @@ export async function readCodes(input) {
   return [];
 }
 
-export function eanCheck(d12) {
-  let s = 0;
-  for (let i = 0; i < 12; i++) s += Number(d12[i]) * (i % 2 ? 3 : 1);
-  return String((10 - (s % 10)) % 10);
-}
-export function eanValid(c) {
-  c = String(c || '');
-  if (/^\d{13}$/.test(c)) return eanCheck(c.slice(0, 12)) === c[12];
-  if (/^\d{8}$/.test(c)) { let s = 0; for (let i = 0; i < 7; i++) s += Number(c[i]) * (i % 2 ? 1 : 3); return String((10 - (s % 10)) % 10) === c[7]; }
-  return false;
-}
+export { eanCheck, eanValid } from './ean.js';
