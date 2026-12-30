@@ -897,6 +897,15 @@ function gT(n) {
     i.filter((c) => c.some((l) => String(l).trim()))
   );
 }
+// Excel'dagi «Rasm» ustuni: faqat https havola. «-» — avval shu yo'l bilan qo'yilgan rasmni olib tashlaydi.
+function xRasmUrl(v) {
+  let u = String(v || "").trim();
+  return u === "-" || (/^https:\/\/[^\s"'<>\\]+$/.test(u) && u.length <= 500) ? u : "";
+}
+function xRasmPatch(s, r, o) {
+  if (r.rasm === "-") /^https:.*\/rasm\//.test(s.img || "") && ((o.img = ""), (o.imgClean = !1));
+  else if (r.rasm && !s.img) ((o.img = r.rasm), (o.imgClean = !0));
+}
 async function yT(n) {
   let e = gT(await n.text());
   if (e.length < 2) {
@@ -918,6 +927,7 @@ async function yT(n) {
     (s.cost = r("kirim", "cost", "\u0441\u0435\u0431\u0435\u0441\u0442", "\u0437\u0430\u043A\u0443\u043F")),
     (s.price = r("sotuv", "price", "\u0446\u0435\u043D\u0430", "narx")),
     (s.min = r("kam", "min")),
+    (s.img = r("rasm")),
     (s.name = r("nom", "name", "\u043D\u0430\u0438\u043C\u0435\u043D", "\u0442\u043E\u0432\u0430\u0440")),
     (s.cat = r("toifa", "kateg", "cat", "\u043A\u0430\u0442\u0435\u0433")),
     (s.qty = r("qoldiq", "qty", "soni", "\u043E\u0441\u0442\u0430\u0442", "\u043A\u043E\u043B")),
@@ -926,10 +936,13 @@ async function yT(n) {
     toast('"Nomi" ustuni topilmadi');
     return;
   }
-  let o = e
+  // Faylda faqat rasm bo'lsa (narx, tannarx, qoldiq yo'q): yangi tovar qo'shilmaydi, tovar faqat shtrix-kod bo'yicha topiladi.
+  let only = s.img >= 0 && s.price < 0 && s.cost < 0 && s.qty < 0,
+    o = e
       .slice(1)
       .map((p) => ({
         name: String(p[s.name] || "").trim(),
+        rasm: s.img >= 0 ? xRasmUrl(p[s.img]) : "",
         ...bcSplit(s.bar >= 0 ? p[s.bar] : ""),
         cat: s.cat >= 0 ? String(p[s.cat] || "").trim() : "",
         cost: s.cost >= 0 ? num(p[s.cost]) : null,
@@ -942,29 +955,30 @@ async function yT(n) {
     l = (p) =>
       bcs(p)
         .map((b) => c.find((y) => hasBc(y, b)))
-        .find(Boolean) || c.find((y) => (y.name || "").trim().toLowerCase() === p.name.toLowerCase()),
+        .find(Boolean) || (only ? void 0 : c.find((y) => (y.name || "").trim().toLowerCase() === p.name.toLowerCase())),
     // Fayl ichida bir tovar ikki qatorda bo'lsa — ikkinchisi yangi tovar emas, birinchisini yangilaydi.
     upd = o.map((p) => {
       let m = l(p);
-      m || c.push({ id: "", name: p.name, barcode: p.barcode, barcodes: p.barcodes || [] });
+      m || only || c.push({ id: "", name: p.name, barcode: p.barcode, barcodes: p.barcodes || [] });
       return !!m;
     }),
     h = o.filter((p, i) => upd[i]),
-    f = o.filter((p, i) => !upd[i]);
+    f = only ? [] : o.filter((p, i) => !upd[i]);
   ((state._imp2 = {
-    items: o,
+    items: only ? h.filter((p) => p.rasm) : o,
+    only,
     add: f.length,
     upd: h.length,
   }),
     openModal(
       "Exceldan yuklash",
-      `<div class="note">Faylda <b>${o.length}</b> ta tovar: <b>${f.length}</b> ta yangi qo'shiladi, <b>${h.length}</b> ta mavjud tovar yangilanadi (narx, toifa${s.qty >= 0 ? ", qoldiq" : ""}).</div>
+      `<div class="note">Faylda <b>${o.length}</b> ta tovar: <b>${f.length}</b> ta yangi qo'shiladi, <b>${h.length}</b> ta mavjud tovar yangilanadi (${only ? "faqat rasm, rasmi borlarga tegilmaydi" : `narx, toifa${s.qty >= 0 ? ", qoldiq" : ""}`}).</div>
    ${s.qty >= 0 ? `<div class="note">Qoldiq o'zgarishlari \xABQoldiq tarixi\xBBga \xABExcel import\xBB deb yoziladi.</div>` : ""}
    <div class="tbl-wrap" style="max-height:40vh"><table class="t"><thead><tr><th>Nomi</th><th>Shtrix-kod</th><th class="r">Narx</th><th class="r">Qoldiq</th><th></th></tr></thead><tbody>${o
      .slice(0, 50)
      .map(
        (p) =>
-         `<tr><td>${esc(p.name)}</td><td class="num">${esc(p.barcode)}</td><td class="r num">${p.price == null ? "\u2014" : money(p.price)}</td><td class="r num">${p.qty == null ? "\u2014" : money(p.qty)}</td><td>${upd[o.indexOf(p)] ? '<span class="pill">yangilanadi</span>' : '<span class="pill ok">yangi</span>'}</td></tr>`,
+         `<tr><td>${esc(p.name)}</td><td class="num">${esc(p.barcode)}</td><td class="r num">${p.price == null ? "\u2014" : money(p.price)}</td><td class="r num">${p.qty == null ? "\u2014" : money(p.qty)}</td><td>${upd[o.indexOf(p)] ? '<span class="pill">yangilanadi</span>' : only ? '<span class="pill out">topilmadi</span>' : '<span class="pill ok">yangi</span>'}</td></tr>`,
      )
      .join("")}</tbody></table></div>`,
       '<button class="btn" data-close="x">Bekor qilish</button><button class="btn primary" data-act="doimport2">Yuklash</button>',
@@ -978,12 +992,14 @@ async function vT() {
     i = (r) =>
       bcs(r)
         .map((b) => e.find((s) => hasBc(s, b)))
-        .find(Boolean) || e.find((s) => (s.name || "").trim().toLowerCase() === r.name.toLowerCase());
+        .find(Boolean) || (n.only ? void 0 : e.find((s) => (s.name || "").trim().toLowerCase() === r.name.toLowerCase()));
   for (let r of n.items) {
     let s = i(r);
+    if (n.only && !s) continue;
     if (s) {
       let o = {};
-      (bcMerge(s, r, o),
+      (n.only || bcMerge(s, r, o),
+        xRasmPatch(s, r, o),
         r.cat && (o.cat = r.cat),
         r.cost != null && (o.cost = r.cost),
         r.price != null && (o.price = r.price),
@@ -1014,6 +1030,7 @@ async function vT() {
         price: r.price || 0,
         qty: r.qty || 0,
         min: r.min || 3,
+        ...(r.rasm && r.rasm !== "-" ? { img: r.rasm, imgClean: !0 } : {}),
         created: Date.now(),
       }),
         r.qty &&

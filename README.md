@@ -93,3 +93,8 @@ Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi ve
 2. Mijozga (faqat Telegram imzosi tasdiqlangan bo'lsa): «yuborildi» → «qabul qilindi» → «topshirildi» yoki «bekor qilindi».
    Holat kassadan ham, Telegram'dagi tugmadan ham o'zgartirilishi mumkin — barcha rahbarlardagi xabar yangilanadi.
 3. Mijozda **«📦 Buyurtmalarim»** tugmasi: oxirgi buyurtmalar holati va «🔁 Qayta buyurtma».
+
+## Tovar rasmlari (havola bilan)
+- `rasm/<shtrix-kod>.webp` — kichik rasm fayllari, GitHub Pages tarqatadi. Tovarda faqat havola saqlanadi, shuning uchun baza va do'kon sahifasi og'irlashmaydi.
+- Kassa → Tovarlar → «Exceldan»: `Nomi;Shtrix-kod;Rasm` ustunli CSV. Faylda narx, tannarx va qoldiq ustuni bo'lmasa, faqat rasm qo'yiladi: rasmi bor tovarga tegilmaydi, yangi tovar ochilmaydi.
+- Bekor qilish: o'sha faylda `Rasm` ustuniga `-` yozib qayta yuklash (faqat shu yo'l bilan qo'yilgan rasmlar olib tashlanadi).
