@@ -3,12 +3,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerHooks } from "node:module";
+import { katalogHandler, publicItems } from "../../bot/katalog.js";
+import { startHub } from "../../bot/hub.js";
 
 registerHooks({
   resolve: (s, c, next) => (s === "@breezystack/lamejs" ? { url: "stub:lame", shortCircuit: true } : next(s, c)),
   load: (u, c, next) => (u === "stub:lame" ? { format: "module", source: "export class Mp3Encoder{}", shortCircuit: true } : next(u, c)),
 });
-const realInterval = globalThis.setInterval;
+const realFetch = globalThis.fetch, realInterval = globalThis.setInterval;
 const minutely = [];
 globalThis.setInterval = (fn, ms, ...a) => { minutely.push([fn, ms]); const t = realInterval(fn, ms, ...a); t.unref(); return t; };
 
@@ -117,7 +119,7 @@ test("limit tugagan paytda qayta ishga tushsa: mijoz javobsiz qolmaydi, limit oc
   h.stop();
 });
 
-test("har daqiqalik ishlar va hisobot o'qish sarflamaydi", async () => {
+test("har daqiqalik ishlar va hisobot o'qish sarflamaydi; katalog narx va holatni to'g'ri beradi", async () => {
   const t = new Date(Date.now() + 5 * 3600e3), key = t.toISOString().slice(0, 10), month = key.slice(0, 7), mrep = (() => { let y = t.getUTCFullYear(), m = t.getUTCMonth() - 1; if (m < 0) { m = 11; y--; } return `${y}-${m + 1}`; })();
   minutely.length = 0;
   const h = await startBot({ "meta/botState": { lastDaily: key, lastBday: key, lastBackup: key, lastInvRemind: month, lastAutoMsg: key, lastDebtRemind: key, lastMonthRep: mrep, ownerSig: "x" },
@@ -127,6 +129,27 @@ test("har daqiqalik ishlar va hisobot o'qish sarflamaydi", async () => {
   assert.equal(h.db.reads, 0);
   await h.say(1, { text: "📦 Ombor" });
   assert.ok(h.db.reads < 10, "tovarlar qayta o'qilmaydi");
-  assert.deepEqual([...h.cfg.live().products.keys()], ["a", "b"]);
+  const L = h.cfg.live();
+  assert.deepEqual(publicItems(L.products.values(), L.settings), [{ id: "a", name: "Krem", price: 5000, cat: "", img: "", inStock: true }]);
   h.stop();
+});
+
+test("katalog HTTP: tannarx va qoldiq chiqmaydi, base64 rasm alohida beriladi, kalitsiz boshqaruv yopiq", async () => {
+  const png = "data:image/png;base64," + Buffer.from("rasm").toString("base64");
+  const products = new Map([["a", { id: "a", name: "Krem", price: 5000, cost: 3000, qty: 2, img: png }], ["b", { id: "b", name: "Yashirin", noTg: true, img: png }], ["c", { id: "c", name: "Tugagan", qty: 0, img: "https://x/c.webp" }]]);
+  const server = startHub(null, { port: 0, key: "", open: katalogHandler((id) => (id === "" ? { products, settings: { allowNegative: false } } : null)) });
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const r = await realFetch(base + "/katalog/main.json"), j = await r.json();
+    assert.equal(r.headers.get("access-control-allow-origin"), "*");
+    assert.deepEqual(j.items.map((x) => [x.id, x.inStock]), [["a", true], ["c", false]]);
+    assert.ok(!/cost|qty|3000/.test(JSON.stringify(j)));
+    const im = await realFetch(j.items[0].img);
+    assert.equal(im.headers.get("content-type"), "image/png"); assert.equal(await im.text(), "rasm");
+    assert.equal((await realFetch(base + "/katalog/main/rasm/b")).status, 404);
+    assert.equal((await realFetch(base + "/katalog/boshqa.json")).status, 503);
+    assert.equal((await realFetch(base + "/hub/api/summary")).status, 401);
+    assert.equal((await realFetch(base + "/hub/api/summary", { headers: { authorization: "Bearer " } })).status, 401);
+  } finally { server.close(); }
 });

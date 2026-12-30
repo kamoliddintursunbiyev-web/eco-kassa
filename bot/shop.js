@@ -434,7 +434,7 @@ db.collection('sales').where('ts', '>=', SINCE_SALES).onSnapshot(async snap => {
 }, e => console.error('sales listener', e.message));
 
 // Telegram do'kon buyurtmalari (raqam, narx tekshiruvi, holat xabarlari, rahbar tugmalari) — orders.js
-const ORD = initOrders({ db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, SINCE: SINCE_ORDERS });
+const ORD = initOrders({ db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, live: () => CFG.live(), SINCE: SINCE_ORDERS });
 
 setInterval(async () => {
   try {
@@ -752,7 +752,7 @@ setInterval(async () => {
     await notifyAdmins(`📦 <b>Ombor ogohlantirishi</b>\n${LINE}${out.length ? `\n🔴 <b>Tugadi:</b>\n${out.map(x => `   • ${esc(x.name)}`).join('\n')}` : ''}${low.length ? `\n🟡 <b>Kam qoldi:</b>\n${low.map(x => `   • ${esc(x.name)} — ${x.q} dona (chegara ${x.min})`).join('\n')}` : ''}\n\nKassada «Buyurtma ro'yxati» tugmasi yetkazib beruvchiga yuborish uchun ro'yxat tuzib beradi.`);
   } catch (e) { console.error('stock notify', e.message); }
 }, 180e3);
-// Marketpleys sinxroni uchun: xotiradagi tovarlar. Hali yuklanmagan bo'lsa — null.
+// Do'kon sahifasi (katalog.js) va marketpleys sinxroni uchun: xotiradagi tovarlar. Hali yuklanmagan bo'lsa — null.
 CFG.live = () => (stockReady && M.settings.ready() ? { products: prodMap, settings: M.settings.peek() } : null);
 
 // ---------- Avtomatik mijoz xabarlari (kassadagi «Aksiya va mijozlar» → «Avtomatik xabarlar») ----------

@@ -9,6 +9,7 @@ import admin from 'firebase-admin';
 import { randomBytes } from 'node:crypto';
 import { syncShop } from './market.js';
 import { startHub, redeemClaim } from './hub.js';
+import { katalogHandler } from './katalog.js';
 import { scoped, slug, validateSignup, platformCommand, platformCallback, shopsKeyboard, shopCard, remindStage, daysLeft } from './platform.js';
 
 const SA = (process.env.FIREBASE_SA || '').trim();
@@ -239,5 +240,5 @@ root.collection('shops').onSnapshot(snap => {
     }, e => console.error(`[${id}] bot listener`, e.message));
   }
 }, e => console.error('shops listener', e.message));
-// Yagona boshqaruv paneli (Eco bot) uchun API — faqat HUB_KEY qo'yilgan bo'lsa.
-startHub(root, { siteUrl: KASSA_URL });
+// Ochiq HTTP: do'kon sahifasining tovarlar ro'yxati (katalog.js). Yagona boshqaruv paneli API'si — faqat HUB_KEY qo'yilgan bo'lsa.
+startHub(root, { siteUrl: KASSA_URL, open: katalogHandler(id => { const c = globalThis.__ECO.shops.get(id); return c && c.live && shopActive(id) ? c.live() : null; }) });

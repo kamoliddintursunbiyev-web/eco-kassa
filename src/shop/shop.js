@@ -312,6 +312,37 @@ function applyReorder() {
   toast(missing ? `${added} ta tovar savatga qo'shildi, ${missing} tasi hozir yo'q` : "Avvalgi buyurtma savatga qo'shildi");
 }
 
+// Tovarlar ro'yxati: avval server xotirasidan (bot/katalog.js) — bitta ham Firestore o'qishi ketmaydi.
+// Server javob bermasa, avvalgidek Firestore'dan (har ochilishda butun katalog o'qiladi, kunlik bepul limit bor).
+const KATALOG = `https://eco-kassa-production.up.railway.app/katalog/${MAIN ? "main" : SHOP}.json`;
+let katalogText = "", katalogStarted = false;
+function setCatalog(next) { S.catalog = next; S.loaded = true; applyReorder(); render(); }
+async function loadKatalog() {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+  try {
+    const r = await fetch(KATALOG, { signal: stop.signal }), text = r.ok ? await r.text() : "";
+    if (text && text === katalogText) return true;
+    const { items } = JSON.parse(text);
+    if (!items.length) return false;
+    katalogText = text;
+    setCatalog(Object.fromEntries(items.map((p) => [p.id, p])));
+    return true;
+  } catch { return false; } finally { clearTimeout(timer); }
+}
+async function startCatalog() {
+  if (katalogStarted) return;
+  katalogStarted = true;
+  if (await loadKatalog()) {
+    setInterval(() => { if (!document.hidden && S.view === "list" && !S.sheet) loadKatalog(); }, 180e3);
+    return;
+  }
+  onSnapshot(collection(db, ...scope("catalog")), (snap) => {
+    const next = {};
+    snap.forEach((d) => { next[d.id] = { id: d.id, ...d.data() }; });
+    setCatalog(next);
+  }, () => offline("Katalog yuklanmadi. Internetni tekshiring."));
+}
+
 render();
 onAuthStateChanged(auth, (u) => {
   if (!u) {
@@ -325,11 +356,5 @@ onAuthStateChanged(auth, (u) => {
     document.title = S.brand.name;
     render();
   }, () => { S.shop = "missing"; render(); });
-  onSnapshot(collection(db, ...scope("catalog")), (snap) => {
-    const next = {};
-    snap.forEach((d) => { next[d.id] = { id: d.id, ...d.data() }; });
-    S.catalog = next; S.loaded = true;
-    applyReorder();
-    render();
-  }, () => offline("Katalog yuklanmadi. Internetni tekshiring."));
+  startCatalog();
 });
