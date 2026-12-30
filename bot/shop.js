@@ -581,31 +581,40 @@ setInterval(async () => {
 const FULL_COLS = ['products', 'clients', 'suppliers', 'meta', 'inventory', 'certs', 'broadcasts', 'catalog', 'tgUsers'];
 const TS_COLS = ['sales', 'payments', 'purchases', 'returns', 'expenses', 'shifts', 'stockLog', 'certUses', 'orders'];
 async function sendBackup(key, full, to) {
-  const docs = []; const since = Date.now() - 8 * 864e5;
+  const docs = []; const since = Date.now() - 8 * 864e5; let sentTo = 0;
   // Tovarlar — xotiradagi jonli nusxadan; «catalog» faqat to'liq zaxirada (kassa uni tovarlardan o'zi qayta tuzadi).
   for (const { id, ...p } of await allProducts()) docs.push(['products/' + id, p]);
   for (const c of FULL_COLS.filter(c => c !== 'products' && (full || c !== 'catalog'))) (await db.collection(c).get()).docs.forEach(d => { if (!(c === 'meta' && (d.id === 'botState' || d.id === 'botAdmins'))) docs.push([c + '/' + d.id, d.data()]); });
   for (const c of TS_COLS) (await (full ? db.collection(c).get() : db.collection(c).where('ts', '>=', since).get())).docs.forEach(d => docs.push([c + '/' + d.id, d.data()]));
   let buf = Buffer.from(JSON.stringify({ app: 'eco-aroma-kassa', v: 2, ts: Date.now(), part: full ? 'full' : 'light', docs })), name = `eco-kassa-${full ? 'toliq' : 'yengil'}-zaxira-${key}.json`;
   if (buf.length > 45e6) { buf = gzipSync(buf); name += '.gz'; }
-  for (const id of (to || await admins())) {
+  const ids = to || await admins();
+  for (const id of ids) {
     const fd = new FormData();
     fd.append('chat_id', String(id));
     fd.append('caption', `💾 ${full ? 'To\'liq' : 'Yengil (oxirgi 8 kun)'} zaxira · ${dmy(key)} · ${docs.length} ta yozuv\nKerak bo'lsa: Kassa → Sozlamalar → «Zaxiradan tiklash».${full ? '' : '\nTo\'liq zaxira — har yakshanba yoki /zaxira buyrug\'i bilan.'}`);
     fd.append('document', new Blob([buf]), name);
     const r = await fetch(API + 'sendDocument', { method: 'POST', body: fd }).then(x => x.json()).catch(e => ({ ok: false, description: e.message }));
-    if (!r.ok) console.error('backup send', r.description);
+    if (r.ok) sentTo++; else console.error('backup send', r.description);
   }
+  if (TOKEN && ids.length && !sentTo) throw new Error('zaxira hech kimga yetib bormadi');
   if (full) await db.doc('meta/botState').set({ lastFullBackup: key }, { merge: true });
 }
+let backupRetryAt = 0;
 setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 22) return;
     const key = t.toISOString().slice(0, 10); if (doneAlready('lastBackup', key)) return; const bs = await db.doc('meta/botState').get(); const b = bs.exists ? bs.data() : {};
     if (b.lastBackup === key) return;
+    if (Date.now() < backupRetryAt) return;
     await db.doc('meta/botState').set({ lastBackup: key }, { merge: true });
     const full = t.getUTCDay() === 0 || !b.lastFullBackup || (Date.parse(key) - Date.parse(b.lastFullBackup)) >= 7 * 864e5;
-    await sendBackup(key, full);
+    try { await sendBackup(key, full); }
+    catch (e) {   // yuborilmagan zaxira «yuborildi» deb qolmasin: 20 daqiqadan keyin yana uriniladi
+      backupRetryAt = Date.now() + 20 * 60e3;
+      await db.doc('meta/botState').set({ lastBackup: '' }, { merge: true });
+      throw e;
+    }
   } catch (e) { console.error('backup', e.message); }
 }, 60e3);
 
@@ -1055,10 +1064,29 @@ async function sorry(m) {
   await send(m.chat.id, "⚠️ Hozir botda texnik nosozlik bor. Iltimos, birozdan keyin shu xabarni qayta yuboring.");
 }
 
+// Rahbarga ogohlantirish: bot xabarlarga javob bera olmayapti (soatiga ko'pi bilan bir marta).
+let alertedAt = 0;
+async function alertAdmins(e) {
+  if (Date.now() - alertedAt < 3600e3) return;
+  alertedAt = Date.now();
+  const ids = (M.admins.peek() || {}).ids || [];   // limit tugaganda o'qib bo'lmaydi — faqat xotiradagi nusxadan
+  const quota = e && e.code === 8;
+  for (const id of ids) await send(id, `🚨 <b>Bot mijozlarga javob bera olmayapti</b>\n${quota
+    ? "Bazaning bepul kunlik limiti tugadi. U har kuni 13:00 da (yozda 12:00 da) yangilanadi."
+    : 'Xato: ' + esc(String((e && e.message) || e).slice(0, 200))}`);
+}
+
+const RETRY_MS = Number(process.env.RETRY_MS) || 5000;
 async function main() {
   if (!TOKEN) { console.log(LOG + "bot tokeni yo'q — faqat kassa serveri (kirish, sessiyalar) ishlaydi"); return; }
-  const me = await tg('getMe');
-  if (!me.ok) { console.error(LOG + 'BOT_TOKEN noto\'g\'ri: Telegram uni qabul qilmadi.'); return; }
+  // Telegram yoki tarmoq bir lahza javob bermasa ham bot butunlay o'chib qolmasin: ulanguncha qayta uriniladi.
+  let me;
+  while (!(me = await tg('getMe')).ok) {
+    if (CFG.stopped) return;
+    const bad = me.error_code === 401 || me.error_code === 404;
+    if (bad) console.error(LOG + 'BOT_TOKEN noto\'g\'ri: Telegram uni qabul qilmadi.');
+    await sleep(bad ? 300e3 : RETRY_MS);
+  }
   console.log(LOG + 'Bot ishga tushdi: @' + me.result.username);
   if (SHOP_ID) await db.doc('meta/botInfo').set({ username: me.result.username, ts: Date.now() }, { merge: true }).catch(() => {});
   const wh = await tg('getWebhookInfo');
@@ -1068,8 +1096,9 @@ async function main() {
   while (!CFG.stopped) {
     const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }).catch(() => null);
     if (!r || !r.ok) { if (r && r.error_code === 409) console.error(LOG + '409: botni boshqa dastur ham o\'qiyapti'); await sleep(5000); continue; }
+    CFG.polledAt = Date.now();
     if (!active()) { offset = r.result.length ? r.result[r.result.length - 1].update_id + 1 : offset; await sleep(60e3); continue; }
-    for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => { console.error('msg', e); return sorry(up.message); }); else if (up.callback_query) onCallback(up.callback_query).catch(e => console.error('cb', e)); }
+    for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => { console.error('msg', e); alertAdmins(e).catch(() => {}); return sorry(up.message); }); else if (up.callback_query) onCallback(up.callback_query).catch(e => console.error('cb', e)); }
   }
 }
 main().catch(e => console.error(LOG + 'bot to\'xtadi:', e.message));

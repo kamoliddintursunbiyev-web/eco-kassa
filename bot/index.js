@@ -241,4 +241,7 @@ root.collection('shops').onSnapshot(snap => {
   }
 }, e => console.error('shops listener', e.message));
 // Ochiq HTTP: do'kon sahifasining tovarlar ro'yxati (katalog.js). Yagona boshqaruv paneli API'si — faqat HUB_KEY qo'yilgan bo'lsa.
-startHub(root, { siteUrl: KASSA_URL, open: katalogHandler(id => { const c = globalThis.__ECO.shops.get(id); return c && c.live && shopActive(id) ? c.live() : null; }) });
+// /health: asosiy bot 5 daqiqadan beri Telegramdan yangilik ololmasa 503 qaytadi — tashqi kuzatuvchi shundan biladi.
+const startedAt = Date.now();
+const alive = () => Date.now() - (globalThis.__ECO.shops.get('')?.polledAt || startedAt) < 5 * 60e3;
+startHub(root, { siteUrl: KASSA_URL, alive, open: katalogHandler(id => { const c = globalThis.__ECO.shops.get(id); return c && c.live && shopActive(id) ? c.live() : null; }) });

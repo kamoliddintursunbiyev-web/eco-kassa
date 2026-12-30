@@ -53,7 +53,7 @@ async function startBot(seed, opt) {
   globalThis.__ECO = { admin: { firestore: { FieldValue: { delete: () => null } } }, shops: new Map([[id, cfg]]), platformAdmins: [] };
   globalThis.fetch = async (url, o) => {
     const m = String(url).split("/").pop(), b = JSON.parse(o.body), ok = (result) => ({ json: async () => ({ ok: true, result }) });
-    if (m === "getMe") return ok({ username: "x" });
+    if (m === "getMe") { if (opt?.down-- > 0) throw new Error("fetch failed"); return ok({ username: "x" }); }
     if (m === "getWebhookInfo") return ok({ url: "" });
     if (m === "getUpdates") { if (!queue.length) await new Promise((r) => { wake = r; }); return ok(queue.splice(0)); }
     if (m === "sendMessage") sent.push(b);
@@ -152,4 +152,40 @@ test("katalog HTTP: tannarx va qoldiq chiqmaydi, base64 rasm alohida beriladi, k
     assert.equal((await realFetch(base + "/hub/api/summary")).status, 401);
     assert.equal((await realFetch(base + "/hub/api/summary", { headers: { authorization: "Bearer " } })).status, 401);
   } finally { server.close(); }
+});
+
+test("Telegram ishga tushishda javob bermasa: bot o'chib qolmaydi, qayta ulanadi", async () => {
+  process.env.RETRY_MS = "5";
+  const h = await startBot({}, { down: 3 });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.match((await h.say(60, { text: "/start" })).text, /ismingizni/);
+  assert.ok(Date.now() - h.cfg.polledAt < 5000, "/health uchun belgi qo'yiladi");
+  h.stop(); delete process.env.RETRY_MS;
+});
+
+test("bot javob bera olmasa: rahbarga soatiga bir marta xabar boradi", async () => {
+  const h = await startBot({});
+  h.db.quota = true;
+  const before = h.sent.length;
+  await h.say(1, { text: "/zaxira" }); await h.say(1, { text: "/zaxira" });
+  const alerts = h.sent.slice(before).filter((m) => m.chat_id === 1 && /javob bera olmayapti/.test(m.text));
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].text, /13:00/);
+  h.stop();
+});
+
+test("kechki zaxira yetib bormasa: «yuborildi» deb qolmaydi, keyin yana yuboriladi", async () => {
+  const from = minutely.length, h = await startBot({ "products/a": { name: "A" } });
+  const RealDate = Date, at = (iso) => { const t = RealDate.parse(iso); globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } }; };
+  const run = async () => { for (const [fn] of minutely.slice(from)) await fn(); await tick(); };
+  let ok = false; const docs = [], base = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { if (!String(url).endsWith("sendDocument")) return base(url, o); docs.push(1); return { json: async () => ({ ok, description: "yo'q" }) }; };
+  try {
+    at("2026-12-29T17:05:00Z"); await run();
+    assert.equal(docs.length, 1); assert.equal(h.db.store.get("meta/botState").lastBackup, "");
+    await run(); assert.equal(docs.length, 1, "darhol qayta urinmaydi");
+    ok = true; at("2026-12-29T17:30:00Z"); await run();
+    assert.equal(docs.length, 2); assert.equal(h.db.store.get("meta/botState").lastBackup, "2026-12-29");
+    await run(); assert.equal(docs.length, 2);
+  } finally { globalThis.Date = RealDate; h.stop(); }
 });

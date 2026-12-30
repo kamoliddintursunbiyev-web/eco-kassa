@@ -99,7 +99,7 @@ export async function hubAction(root, body, { siteUrl, now = Date.now() } = {}) 
 }
 
 /** HTTP server (HUB_KEY bo'lsa yoki kalitsiz ochiq qism — open(req, res) berilsa). Railway PORT beradi; xizmatga ochiq domen ulanadi. */
-export function startHub(root, { port = Number(process.env.PORT) || 8080, siteUrl, key = hubKey(), open = null } = {}) {
+export function startHub(root, { port = Number(process.env.PORT) || 8080, siteUrl, key = hubKey(), open = null, alive = null } = {}) {
   if (!key && !open) return null;
   const send = (res, status, obj) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -108,7 +108,7 @@ export function startHub(root, { port = Number(process.env.PORT) || 8080, siteUr
   const server = createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://x').pathname;
-      if (path === '/health') return send(res, 200, { ok: true });
+      if (path === '/health') { const ok = !alive || alive(); return send(res, ok ? 200 : 503, { ok }); }
       if (open && open(req, res)) return;
       if (!path.startsWith('/hub/api/')) return send(res, 404, { error: 'Topilmadi' });
       if (!authorized(req.headers.authorization, key)) return send(res, 401, { error: "Kalit noto'g'ri." });
