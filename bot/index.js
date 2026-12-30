@@ -67,7 +67,7 @@ function marketSoon(id, ms = 5000) {
   clearTimeout(marketTimers.get(id));
   marketTimers.set(id, setTimeout(() => {
     const cfg = globalThis.__ECO.shops.get(id);
-    if (cfg && shopActive(id)) syncShop(cfg.db).catch(e => console.error(`[${id}] market`, e.message));
+    if (cfg && shopActive(id)) syncShop(cfg.db, { live: () => (cfg.live ? cfg.live() : null) }).catch(e => console.error(`[${id}] market`, e.message));
   }, ms));
 }
 function marketWatch(id) {
