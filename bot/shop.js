@@ -13,6 +13,7 @@ const { initNewProd, npStart, npMessage, npCallback, NP_BTN, kdStart, kdMessage,
 const { initExpense, exStart, exMessage, exCallback, exCancel, EX_BTN } = await import('./expense.js' + Q);
 const { initOrders, ORD_BTN } = await import('./orders.js' + Q);
 import { mirrorDoc, mirrorCol } from './mirror.js';
+import { catalogSync } from './katalog.js';
 import { codesOf, newcomerDup, dupGroups, dupReport, productsCsv } from './dup.js';
 
 const TOKEN = ((CFG.token || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
@@ -737,7 +738,9 @@ async function stopDup(id, p, hit) {
 }
 // Tovar kam qolganda yoki tugaganda rahbarga xabar (bir necha tovar bo'lsa — bitta xabarda).
 const stockSeen = new Map(); let stockReady = false; const stockQueue = new Map();
+const syncCatalog = catalogSync((id, v) => db.doc(`catalog/${id}`).set(v).catch(e => console.error('catalog', e.message)));
 db.collection('products').onSnapshot(snap => {
+  syncCatalog(snap.docChanges(), stockReady, (M.settings.peek() || {}).allowNegative !== false);
   for (const ch of snap.docChanges()) if (ch.type !== 'removed') prodMap.set(ch.doc.id, { id: ch.doc.id, ...ch.doc.data() }); else prodMap.delete(ch.doc.id);
   for (const ch of snap.docChanges()) {
     if (!stockReady || ch.type !== 'added') continue;

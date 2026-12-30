@@ -225,8 +225,12 @@ function renderConn() {
       (n.textContent = e
         ? `Yuborilmoqda\u2026 (${fire.pending})`
         : `Internet yo'q \xB7 ${fire.pending} ta yozuv kutmoqda`))
-    : ((n.className = "conn " + (e ? "on" : "off")),
-      (n.textContent = e ? "Serverda saqlangan \u2713" : "Internet yo'q \xB7 ishlayveradi"));
+    : ((n.className = "conn " + (e && !fire.stale ? "on" : "off")),
+      (n.textContent = e
+        ? fire.stale
+          ? "Baza javob bermayapti \xB7 yangi ma'lumot kechikadi"
+          : "Serverda saqlangan \u2713"
+        : "Internet yo'q \xB7 ishlayveradi"));
 }
 window.addEventListener("online", renderConn);
 window.addEventListener("offline", renderConn);
@@ -364,11 +368,35 @@ function oT(n) {
   downloadFile(`savdo-${state.report}-${fmtDay(Date.now())}.csv`, t, "text/csv");
 }
 var LIVE_DAYS = 45;
+/* ===== Baza bilan aloqa =====
+   Baza javob bermay qolsa (kunlik bepul limit tugagan, uzilish), kassa eski ma'lumotda jimgina qotib qolmasin:
+   20 soniyadan keyin yuqorida ogohlantirish chiqadi, uzilgan kuzatuv esa o'zi qayta ulanadi (30 soniyadan 5 daqiqagacha). */
+function setStale(cached) {
+  if (!cached) {
+    (clearTimeout(fire.staleT), (fire.staleT = 0), (fire.retryN = 0));
+    fire.stale && ((fire.stale = !1), renderConn());
+  } else if (!fire.stale && !fire.staleT)
+    fire.staleT = setTimeout(() => {
+      ((fire.staleT = 0), (fire.stale = !0), renderConn());
+    }, 2e4);
+}
+function retrySubscribe() {
+  if (fire.retryT) return;
+  (setStale(!0), (fire.retryN = (fire.retryN || 0) + 1));
+  fire.retryT = setTimeout(
+    () => {
+      ((fire.retryT = 0), subscribeAll());
+    },
+    Math.min(3e4 * 2 ** (fire.retryN - 1), 3e5),
+  );
+}
 function subscribeAll() {
   (fire.unsubs.forEach((r) => r()), (fire.unsubs = []));
   let n = (r) => {
       (console.error(r),
-        r.code === "permission-denied" && toast("Ruxsat yo'q \u2014 Firestore qoidalarini tekshiring"));
+        r.code === "permission-denied"
+          ? toast("Ruxsat yo'q \u2014 Firestore qoidalarini tekshiring")
+          : retrySubscribe());
     },
     e = (r) =>
       fire.unsubs.push(
@@ -384,7 +412,6 @@ function subscribeAll() {
             }),
               (state[r] = o),
               (state.loaded = !0),
-              (r === "products" || r === "catalog") && TT(),
               render());
           },
           n,
@@ -393,7 +420,6 @@ function subscribeAll() {
   (e("products"),
     e("clients"),
     e("suppliers"),
-    e("catalog"),
     e("inventory"),
     e("certs"),
     e("broadcasts"),
@@ -444,6 +470,12 @@ function subscribeAll() {
     i("expenses"),
     i("shifts"),
     fire.unsubs.push(
+      fsOnSnapshot(
+        fsDoc(fire.db, "meta", "settings"),
+        { includeMetadataChanges: true },
+        (r) => setStale(r.metadata.fromCache),
+        () => {},
+      ),
       fsOnSnapshot(
         fsDoc(fire.db, "meta", "settings"),
         (r) => {
@@ -1649,7 +1681,6 @@ function pageHome() {
   ${xHomeWarn()}<div class="quick"><button class="btn" data-act="intake">\u{1F4E5} Kirim</button><button class="btn" data-act="newprod">\u2795 Yangi tovar</button><button class="btn" data-gotab="mijozlar">\u{1F465} Qarzdorlar</button><button class="btn" data-gotab="hisobot">\u{1F4CA} Hisobot</button></div>
   </div>`;
 }
-state.catalog = {};
 state.orders = [];
 function ET() {
   try {
@@ -1665,42 +1696,6 @@ function ET() {
         t.stop(n.currentTime + e + 0.18));
     });
   } catch {}
-}
-var By = null;
-function TT() {
-  (clearTimeout(By), (By = setTimeout(AT, 1500)));
-}
-function AT() {
-  if (
-    !fire.db ||
-    state.gate === void 0 ||
-    (!Object.keys(state.products).length && !Object.keys(state.catalog).length)
-  )
-    return;
-  let n = state.settings.allowNegative !== !1;
-  Object.values(state.products).forEach((e) => {
-    let t = {
-        name: e.name || "",
-        price: num(e.price),
-        cat: e.cat || "",
-        img: e.img || "",
-        inStock: !e.archived && (num(e.qty) > 0 || n),
-        hidden: !!e.archived || !!e.noTg,
-      },
-      i = state.catalog[e.id];
-    (!i ||
-      i.name !== t.name ||
-      i.price !== t.price ||
-      i.cat !== t.cat ||
-      i.inStock !== t.inStock ||
-      i.hidden !== t.hidden ||
-      (i.img || "") !== t.img) &&
-      ((state.catalog[e.id] = {
-        id: e.id,
-        ...t,
-      }),
-      trackWrite(fsSetDoc(fsDoc(fire.db, "catalog", e.id), t)));
-  });
 }
 function pageOrders() {
   let n = state.of || "open",
