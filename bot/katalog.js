@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 const num = v => Number(v) || 0;
 const hash = s => createHash('sha1').update(s).digest('hex').slice(0, 10);
 
-/** Kassadagi katalog qoidasi bilan bir xil (src/app.js AT): arxiv va noTg yashirin, minusga sotish yoqilgan bo'lsa hammasi mavjud. */
+/** catalogDoc qoidasi bilan bir xil: arxiv va noTg yashirin, minusga sotish yoqilgan bo'lsa hammasi mavjud. */
 export function publicItems(products, settings, imgBase = '') {
   const neg = (settings || {}).allowNegative !== false, out = [];
   for (const p of products) {
@@ -19,6 +19,24 @@ export function publicItems(products, settings, imgBase = '') {
     out.push({ id: p.id, name: String(p.name), price: num(p.price), cat: String(p.cat || ''), img, inStock: num(p.qty) > 0 || neg });
   }
   return out;
+}
+
+/** Firestore'dagi «catalog» nusxasi (do'kon sahifasi server javob bermaganda shundan o'qiydi). Oldin uni har bir kassa
+    qurilmasi butun ro'yxatni (1800+ yozuv) o'qib turib yangilardi; endi faqat server, faqat o'zgargan tovarni yozadi. */
+export function catalogDoc(p, neg = true) {
+  return { name: p.name || '', price: num(p.price), cat: p.cat || '', img: p.img || '', inStock: !p.archived && (num(p.qty) > 0 || neg), hidden: !!p.archived || !!p.noTg };
+}
+export function catalogSync(write) {
+  const seen = new Map();
+  return (changes, ready, neg) => {
+    for (const ch of changes) {
+      if (ch.type === 'removed') { seen.delete(ch.doc.id); continue; }
+      const v = catalogDoc(ch.doc.data(), neg), key = hash(JSON.stringify(v));
+      if (seen.get(ch.doc.id) === key) continue;
+      seen.set(ch.doc.id, key);
+      if (ready) write(ch.doc.id, v);   // birinchi to'liq ro'yxat faqat eslab qolinadi
+    }
+  };
 }
 
 /** getShop(id) → { products: Map, settings } yoki null (do'kon yo'q yoki ma'lumot hali yuklanmagan). true qaytarsa — so'rov bajarildi. */
