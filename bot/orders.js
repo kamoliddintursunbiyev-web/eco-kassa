@@ -2,6 +2,8 @@
 // rahbar uchun Telegramdan qabul/bekor qilish va mijozning «Buyurtmalarim» ro'yxati.
 // Sof funksiyalar (pastki qism) testda tekshiriladi: tools/test/bot-orders.test.mjs
 
+import { publicItems } from './katalog.js';
+
 export const ORD_BTN = '📦 Buyurtmalarim';
 
 const STATUS = {
@@ -86,7 +88,7 @@ export function myOrdersText(list, h) {
 
 // ---------- Bot bilan bog'lanish ----------
 export function initOrders(d) {
-  const { db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, SINCE } = d;
+  const { db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, SINCE, live } = d;
   const h = { esc, money, LINE, fmt };
   const FV = admin.firestore.FieldValue;
   const unverified = [];
@@ -106,6 +108,9 @@ export function initOrders(d) {
     const refs = [...new Set((items || []).map((i) => String(i.pid || '')).filter((id) => /^[\w-]{1,64}$/.test(id)))].map((id) => db.doc(`catalog/${id}`));
     const out = {};
     if (refs.length) for (const s of await db.getAll(...refs)) if (s.exists) out[s.id] = { id: s.id, ...s.data() };
+    // Do'kon sahifasi tovarni to'g'ridan-to'g'ri kassadan oladi: katalogga hali ko'chmagan yangi tovar ham topilsin.
+    const L = live && live();
+    if (L) { const miss = refs.map((r) => L.products.get(r.id)).filter((p) => p && !out[p.id]); for (const p of publicItems(miss, L.settings)) out[p.id] = p; }
     return out;
   }
 

@@ -12,6 +12,7 @@ const admin = globalThis.__ECO.admin;
 const { initNewProd, npStart, npMessage, npCallback, NP_BTN, kdStart, kdMessage, kdCallback, kdCancel, KD_BTN, srStart, srMessage, srCallback, srCancel, SR_BTN } = await import('./newprod.js' + Q);
 const { initExpense, exStart, exMessage, exCallback, exCancel, EX_BTN } = await import('./expense.js' + Q);
 const { initOrders, ORD_BTN } = await import('./orders.js' + Q);
+import { mirrorDoc, mirrorCol } from './mirror.js';
 import { codesOf, newcomerDup, dupGroups, dupReport, productsCsv } from './dup.js';
 
 const TOKEN = ((CFG.token || '').match(/\d{6,}:[A-Za-z0-9_-]{30,}/) || [''])[0];
@@ -79,9 +80,17 @@ function parseBday(t) {
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-async function settings() { const s = await db.doc('meta/settings').get(); return s.exists ? s.data() : {}; }
-async function userState(id) { const s = await db.doc(`tgUsers/${id}`).get(); return s.exists ? s.data() : null; }
-async function clientOf(u) { if (!u || !u.clientId) return null; const c = await db.doc(`clients/${u.clientId}`).get(); return c.exists ? { id: c.id, ...c.data() } : null; }
+// Jonli nusxalar (mirror.js): ro'yxatdan o'tish va har daqiqalik tekshiruvlar Firestore'dan o'qimaydi.
+const M = { users: mirrorCol(db, 'tgUsers', { own: true }), clients: mirrorCol(db, 'clients'),
+  settings: mirrorDoc(db, 'meta/settings'), admins: mirrorDoc(db, 'meta/botAdmins'), state: mirrorDoc(db, 'meta/botState') };
+async function settings() { return (await M.settings.get()) || {}; }
+async function userState(id) { return M.users.get(id); }
+// Avval yoziladi, keyin nusxa yangilanadi. Eski holati noma'lum bo'lsa (o'qib bo'lmadi), chala nusxa saqlanmaydi.
+async function setUser(id, v) { await db.doc(`tgUsers/${id}`).set(v, { merge: true }); await M.users.get(id).then(old => M.users.patch(id, v, old)).catch(() => {}); }
+async function clientOf(u) { if (!u || !u.clientId) return null; const c = await M.clients.get(u.clientId); return c ? { id: u.clientId, ...c } : null; }
+async function setAdmins(v) { await db.doc('meta/botAdmins').set(v); M.admins.replace(v); }
+// Kunlik/oylik ish bugun bajarilgan bo'lsa — o'qimasdan bilamiz (bajarilmagan bo'lsa, odatdagidek qayta tekshiriladi).
+const doneAlready = (k, key) => { const b = M.state.peek(); return !!b && b[k] === key; };
 async function send(chat, text, kb) { return tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', reply_markup: kb, link_preview_options: { is_disabled: true } }); }
 initNewProd({ db, tg, send, esc, money, LINE, adminKb, TOKEN, KASSA_URL, aiKey: kind => aiKey(kind) });
 initExpense({ db, tg, send, esc, money, LINE, adminKb });
@@ -89,7 +98,7 @@ initExpense({ db, tg, send, esc, money, LINE, adminKb });
 // ---------- Rahbar (do'kon egasi) ----------
 const sha = t => createHash('sha256').update('eco-aroma:' + t).digest('hex');
 const checkCred = (x, pw) => { if (!x) return false; if (x.hash && x.salt) return pbkdf2Sync(pw, Buffer.from(x.salt, 'hex'), x.iter || 100000, 32, 'sha256').toString('hex') === x.hash; if (x.pinHash) return sha(pw) === x.pinHash; return false; };
-async function adminDoc() { const d = await db.doc('meta/botAdmins').get(); return d.exists ? d.data() : {}; }
+async function adminDoc() { return (await M.admins.get()) || {}; }
 async function admins() { return (await adminDoc()).ids || []; }
 async function isAdmin(id) { return (await admins()).includes(id); }
 // Platforma egasi: PLATFORM_ADMINS; bo'sh bo'lsa — asosiy do'kon rahbarlari. Boshqa do'konlar botida hech kim.
@@ -99,7 +108,7 @@ async function isPlatformOwner(id) {
 }
 async function removeAdmin(id) {
   const d = await adminDoc(); const ids = (d.ids || []).filter(x => x !== id); const info = { ...(d.info || {}) }; delete info[id];
-  await db.doc('meta/botAdmins').set({ ids, info });
+  await setAdmins({ ids, info });
 }
 const tries = new Map();
 async function notifyAdmins(text) { for (const id of await admins()) { await send(id, text, adminKb); await sleep(40); } }
@@ -129,9 +138,9 @@ async function dailyReport(title) {
   const byP = {}; T.forEach(s => (s.items || []).forEach(i => { byP[i.name] = (byP[i.name] || 0) + (Number(i.qty) || 0); }));
   const top = Object.entries(byP).sort((x, y) => y[1] - x[1]).slice(0, 5);
   const byS = {}; T.forEach(s => { byS[s.seller || '—'] = (byS[s.seller || '—'] || 0) + (Number(s.total) || 0); });
-  const prods = (await db.collection('products').get()).docs.map(d => d.data()).filter(p => !p.archived);
+  const prods = (await allProducts()).filter(p => !p.archived);
   const neg = prods.filter(p => Number(p.qty) < 0).length, low = prods.filter(p => Number(p.qty) >= 0 && Number(p.qty) <= (Number(p.min) || 3)).length;
-  const cl = (await db.collection('clients').get()).docs.map(d => d.data()); const cdebt = cl.reduce((x, c) => x + Math.max(0, Number(c.debt) || 0), 0);
+  const cl = (await M.clients.entries()).map(x => x[1]); const cdebt = cl.reduce((x, c) => x + Math.max(0, Number(c.debt) || 0), 0);
   const ord = (await db.collection('orders').where('ts', '>=', a).get()).docs.map(d => d.data());
   const rets = (await db.collection('returns').where('ts', '>=', a).get()).docs.map(d => d.data()).filter(r => r.ts < b);
   const exAll = (await db.collection('expenses').where('ts', '>=', a).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.ts < b && !x.void);
@@ -186,7 +195,7 @@ async function weekReport() {
 }
 
 async function stockReport() {
-  const prods = (await db.collection('products').get()).docs.map(d => d.data()).filter(p => !p.archived);
+  const prods = (await allProducts()).filter(p => !p.archived);
   const st = await settings(); const lim = st.expDays == null ? 60 : Number(st.expDays) || 60;
   const neg = prods.filter(p => Number(p.qty) < 0).sort((a, b) => a.qty - b.qty);
   const low = prods.filter(p => Number(p.qty) >= 0 && Number(p.qty) <= (Number(p.min) || 3)).sort((a, b) => a.qty - b.qty);
@@ -223,7 +232,7 @@ function promoActive(p) {
 }
 
 async function askName(chat, from) {
-  await db.doc(`tgUsers/${from.id}`).set({ step: 'name', ts: Date.now() }, { merge: true });
+  await setUser(from.id, { step: 'name', ts: Date.now() });
   await send(chat, `Assalomu alaykum! 🌿\n<b>${esc(BRAND())}</b> botiga xush kelibsiz.\n${LINE}\nBu yerda xaridlaringiz, keshbek va aksiyalarni ko'rasiz.\n\nRo'yxatdan o'tish uchun <b>ismingizni</b> yozing:`, { remove_keyboard: true });
 }
 
@@ -240,24 +249,24 @@ async function onMessage(m) {
   // ----- Rahbar bo'lib ulanish -----
   if (text === '/rahbar') {
     if (await isAdmin(from.id)) return send(chat, '✅ Siz allaqachon rahbar sifatida ulangansiz.\n\nBuyruqlar:\n💳 Kassa — savdo qilish (pastdagi tugma yoki menyu)\n/yangi — yangi tovar qo\'shish (yoki shunchaki tovar rasmini tashlang)\n/surat — bor tovarga rasm qo\'yish\n/kod — bor tovarga yana shtrix-kod qo\'shish\n/tovarlar — barcha tovarlar ro\'yxati (Excel fayl)\n/takror — bir xil shtrix-kodli tovarlar\n/rasxod — xarajat yozish\n/hisobot · /hafta · /ombor · /qarzdorlar\n/oylik — shu oy · /oylik_otgan — o\'tgan oy\n/rahbarlar — ulangan rahbarlar\n/zaxira — to\'liq zaxira fayli\n/chiqish — rahbar rejimidan chiqish', adminKb);
-    await db.doc(`tgUsers/${from.id}`).set({ adminStep: 'login' }, { merge: true });
+    await setUser(from.id, { adminStep: 'login' });
     return send(chat, "🔐 Kassadagi <b>rahbar loginini</b> yozing:");
   }
   if (u && u.adminStep === 'login' && text && !text.startsWith('/')) {
-    await db.doc(`tgUsers/${from.id}`).set({ adminStep: 'pw', adminLogin: text.trim().toLowerCase() }, { merge: true });
+    await setUser(from.id, { adminStep: 'pw', adminLogin: text.trim().toLowerCase() });
     return send(chat, "Endi <b>parolni</b> yozing.\n<i>(Xabaringiz darhol o'chiriladi.)</i>");
   }
   if (u && u.adminStep === 'pw' && text) {
     tg('deleteMessage', { chat_id: chat, message_id: m.message_id });
     const t = tries.get(from.id) || { n: 0, ts: Date.now() }; if (Date.now() - t.ts > 3600e3) { t.n = 0; t.ts = Date.now(); }
-    await db.doc(`tgUsers/${from.id}`).set({ adminStep: null }, { merge: true });
+    await setUser(from.id, { adminStep: null });
     if (t.n >= 5) return send(chat, "⛔ Juda ko'p urinish. 1 soatdan keyin qayta urinib ko'ring.");
     const st = await settings();
     const owner = (st.staff || []).find(x => x.role === 'owner' && !x.off && String(x.login || x.name || '').toLowerCase() === u.adminLogin);
     if (owner && checkCred(owner, text)) {
       const d = await adminDoc(); const ids = d.ids || []; if (!ids.includes(from.id)) ids.push(from.id);
       const info = { ...(d.info || {}), [from.id]: { name: [from.first_name, from.last_name].filter(Boolean).join(' '), user: from.username || '', staff: owner.name || '', ts: Date.now() } };
-      await db.doc('meta/botAdmins').set({ ids, info });
+      await setAdmins({ ids, info });
       tries.delete(from.id);
       return send(chat, `✅ <b>Rahbar sifatida ulandingiz!</b>\n${LINE}\nSizga yuboriladi:\n• har bir yangi Telegram buyurtma\n• omborga kirim va inventarizatsiya\n• har kuni 21:30 da kunlik hisobot\n• har kecha zaxira fayli\n\nPastdagi tugmalar — sizning panelingiz 👇`, adminKb);
     }
@@ -299,7 +308,7 @@ async function onMessage(m) {
 
   if (text === '/start' || !u) {
     const meCl = u && (u.step === 'done' || u.step === 'bday') ? await clientOf(u) : null;
-    if (meCl && !meCl.bday && !amAdmin) { await db.doc(`tgUsers/${from.id}`).set({ step: 'bday' }, { merge: true }); return askBday(chat); }
+    if (meCl && !meCl.bday && !amAdmin) { await setUser(from.id, { step: 'bday' }); return askBday(chat); }
     if (u && u.step === 'done' && meCl) return send(chat, `Xush kelibsiz, <b>${esc(u.name)}</b>! 🌿\nQuyidagi tugmalardan foydalaning 👇`, amAdmin ? adminKb : mainKb);
     if (amAdmin) return send(chat, '👑 Rahbar paneli tayyor. Pastdagi tugmalardan foydalaning 👇\n\n➕ Yangi tovar — tovar rasmini tashlang yoki /yangi', adminKb);
     return askName(chat, from);
@@ -309,7 +318,7 @@ async function onMessage(m) {
 
   if (u.step === 'name') {
     if (!text || text.startsWith('/') || text.length > 60) return send(chat, 'Iltimos, ismingizni yozing:');
-    await db.doc(`tgUsers/${from.id}`).set({ step: 'phone', name: text }, { merge: true });
+    await setUser(from.id, { step: 'phone', name: text });
     return send(chat, `Rahmat, <b>${esc(text)}</b>! 😊\nEndi pastdagi tugma orqali <b>telefon raqamingizni</b> yuboring:`, phoneKb);
   }
 
@@ -319,27 +328,30 @@ async function onMessage(m) {
     if (c.user_id !== from.id) return send(chat, 'Iltimos, o\'zingizning raqamingizni yuboring.', phoneKb);
     const phone = '+' + String(c.phone_number).replace(/\D/g, '');
     // Kassadagi mijoz bilan telefon orqali bog'lash yoki yangisini yaratish
-    const all = await db.collection('clients').get();
-    let doc = all.docs.find(d => last9(d.data().phone) === last9(phone));
-    if (doc) await doc.ref.update({ tgId: from.id, tgUser: from.username || '' });
-    else {
-      const ref = db.collection('clients').doc();
-      await ref.set({ name: u.name, phone, discount: 0, note: 'Telegram orqali', debt: 0, cashback: 0, created: Date.now(), tgId: from.id, tgUser: from.username || '' });
-      doc = await ref.get();
+    const tgInfo = { tgId: from.id, tgUser: from.username || '' };
+    const hit = (await M.clients.entries()).find(([, c]) => last9(c.phone) === last9(phone));
+    let clientId, client;
+    if (hit) {
+      [clientId, client] = hit;
+      await db.doc(`clients/${clientId}`).update(tgInfo); M.clients.patch(clientId, tgInfo, client);
+    } else {
+      const ref = db.collection('clients').doc(); clientId = ref.id;
+      client = { name: u.name, phone, discount: 0, note: 'Telegram orqali', debt: 0, cashback: 0, created: Date.now(), ...tgInfo };
+      await ref.set(client); M.clients.patch(clientId, client);
     }
-    if (doc.data().bday) {
-      await db.doc(`tgUsers/${from.id}`).set({ step: 'done', clientId: doc.id, phone, regTs: Date.now() }, { merge: true });
+    if (client.bday) {
+      await setUser(from.id, { step: 'done', clientId, phone, regTs: Date.now() });
       return send(chat, regDoneText(phone), mainKb);
     }
-    await db.doc(`tgUsers/${from.id}`).set({ step: 'bday', clientId: doc.id, phone, regTs: Date.now() }, { merge: true });
+    await setUser(from.id, { step: 'bday', clientId, phone, regTs: Date.now() });
     return askBday(chat);
   }
 
   if (u.step === 'bday') {
-    const done = async (msg) => { await db.doc(`tgUsers/${from.id}`).set({ step: 'done', bdayAsked: true }, { merge: true }); return send(chat, msg, amAdmin ? adminKb : mainKb); };
+    const done = async (msg) => { await setUser(from.id, { step: 'done', bdayAsked: true }); return send(chat, msg, amAdmin ? adminKb : mainKb); };
     const bd = parseBday(text);
     if (!bd) return send(chat, "Sanani tushunmadim 🙏\nIltimos, shu ko'rinishda yozing: <b>15.03.1995</b> (kun.oy.yil)", bdayKb);
-    if (u.clientId) await db.doc(`clients/${u.clientId}`).update({ bday: bd });
+    if (u.clientId) { await db.doc(`clients/${u.clientId}`).update({ bday: bd }); await M.clients.get(u.clientId).then(c => M.clients.patch(u.clientId, { bday: bd }, c)).catch(() => {}); }
     return done(`🎂 Rahmat! Tug'ilgan kuningiz saqlandi: <b>${dmy(bd)}</b>\nO'sha kuni sizni albatta tabriklaymiz 🎁` + (u.phone && !u.bdayAsked ? `\n\n` + regDoneText(u.phone) : ''));
   }
 
@@ -359,11 +371,11 @@ async function onMessage(m) {
   const cl = await clientOf(u);
   if (!cl) {
     if (amAdmin) return send(chat, 'Pastdagi tugmalardan foydalaning 👇', adminKb);
-    await db.doc(`tgUsers/${from.id}`).set({ step: 'name' }, { merge: true }); return askName(chat, from);
+    await setUser(from.id, { step: 'name' }); return askName(chat, from);
   }
   // Tug'ilgan kuni yo'q mijoz — majburiy: kiritmaguncha bot ishlamaydi
   if (!cl.bday && !amAdmin) {
-    await db.doc(`tgUsers/${from.id}`).set({ step: 'bday' }, { merge: true });
+    await setUser(from.id, { step: 'bday' });
     return askBday(chat);
   }
 
@@ -422,12 +434,12 @@ db.collection('sales').where('ts', '>=', SINCE_SALES).onSnapshot(async snap => {
 }, e => console.error('sales listener', e.message));
 
 // Telegram do'kon buyurtmalari (raqam, narx tekshiruvi, holat xabarlari, rahbar tugmalari) — orders.js
-const ORD = initOrders({ db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, SINCE: SINCE_ORDERS });
+const ORD = initOrders({ db, admin, tg, send, esc, money, LINE, fmt, sleep, admins, isAdmin, settings, verifyInitData, SHOP_URL, live: () => CFG.live(), SINCE: SINCE_ORDERS });
 
 setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 21 || (t.getUTCHours() === 21 && t.getUTCMinutes() < 30)) return;
-    const key = t.toISOString().slice(0, 10); const st = await db.doc('meta/botState').get();
+    const key = t.toISOString().slice(0, 10); if (doneAlready('lastDaily', key)) return; const st = await db.doc('meta/botState').get();
     if (st.exists && st.data().lastDaily === key) return;
     await db.doc('meta/botState').set({ lastDaily: key }, { merge: true });
     await notifyAdmins(await dailyReport(`Kunlik hisobot · ${dmy(key)}`));
@@ -497,7 +509,7 @@ db.doc('meta/settings').onSnapshot(async d => {
       if (old) {
         const ids = await admins();
         if (ids.length) {
-          await db.doc('meta/botAdmins').set({ ids: [], info: {} });
+          await setAdmins({ ids: [], info: {} });
           for (const id of ids) { await send(id, '🔒 Rahbar paroli o\'zgartirildi. Xavfsizlik uchun rahbar rejimi o\'chirildi.\nQayta ulanish uchun /rahbar yuboring.', mainKb); await sleep(40); }
         }
       }
@@ -551,7 +563,7 @@ db.collection('broadcasts').where('status', '==', 'new').onSnapshot(() => runBro
 setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 10) return;
-    const key = t.toISOString().slice(0, 10); const bs = await db.doc('meta/botState').get();
+    const key = t.toISOString().slice(0, 10); if (doneAlready('lastBday', key)) return; const bs = await db.doc('meta/botState').get();
     if (bs.exists && bs.data().lastBday === key) return;
     await db.doc('meta/botState').set({ lastBday: key }, { merge: true });
     const st = await settings(); const pct = Number(st.bdayPct) || 0, rng = st.bdayRange == null ? 3 : Number(st.bdayRange) || 0;
@@ -569,29 +581,40 @@ setInterval(async () => {
 const FULL_COLS = ['products', 'clients', 'suppliers', 'meta', 'inventory', 'certs', 'broadcasts', 'catalog', 'tgUsers'];
 const TS_COLS = ['sales', 'payments', 'purchases', 'returns', 'expenses', 'shifts', 'stockLog', 'certUses', 'orders'];
 async function sendBackup(key, full, to) {
-  const docs = []; const since = Date.now() - 8 * 864e5;
-  for (const c of FULL_COLS) (await db.collection(c).get()).docs.forEach(d => { if (!(c === 'meta' && (d.id === 'botState' || d.id === 'botAdmins'))) docs.push([c + '/' + d.id, d.data()]); });
+  const docs = []; const since = Date.now() - 8 * 864e5; let sentTo = 0;
+  // Tovarlar — xotiradagi jonli nusxadan; «catalog» faqat to'liq zaxirada (kassa uni tovarlardan o'zi qayta tuzadi).
+  for (const { id, ...p } of await allProducts()) docs.push(['products/' + id, p]);
+  for (const c of FULL_COLS.filter(c => c !== 'products' && (full || c !== 'catalog'))) (await db.collection(c).get()).docs.forEach(d => { if (!(c === 'meta' && (d.id === 'botState' || d.id === 'botAdmins'))) docs.push([c + '/' + d.id, d.data()]); });
   for (const c of TS_COLS) (await (full ? db.collection(c).get() : db.collection(c).where('ts', '>=', since).get())).docs.forEach(d => docs.push([c + '/' + d.id, d.data()]));
   let buf = Buffer.from(JSON.stringify({ app: 'eco-aroma-kassa', v: 2, ts: Date.now(), part: full ? 'full' : 'light', docs })), name = `eco-kassa-${full ? 'toliq' : 'yengil'}-zaxira-${key}.json`;
   if (buf.length > 45e6) { buf = gzipSync(buf); name += '.gz'; }
-  for (const id of (to || await admins())) {
+  const ids = to || await admins();
+  for (const id of ids) {
     const fd = new FormData();
     fd.append('chat_id', String(id));
     fd.append('caption', `💾 ${full ? 'To\'liq' : 'Yengil (oxirgi 8 kun)'} zaxira · ${dmy(key)} · ${docs.length} ta yozuv\nKerak bo'lsa: Kassa → Sozlamalar → «Zaxiradan tiklash».${full ? '' : '\nTo\'liq zaxira — har yakshanba yoki /zaxira buyrug\'i bilan.'}`);
     fd.append('document', new Blob([buf]), name);
     const r = await fetch(API + 'sendDocument', { method: 'POST', body: fd }).then(x => x.json()).catch(e => ({ ok: false, description: e.message }));
-    if (!r.ok) console.error('backup send', r.description);
+    if (r.ok) sentTo++; else console.error('backup send', r.description);
   }
+  if (TOKEN && ids.length && !sentTo) throw new Error('zaxira hech kimga yetib bormadi');
   if (full) await db.doc('meta/botState').set({ lastFullBackup: key }, { merge: true });
 }
+let backupRetryAt = 0;
 setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 22) return;
-    const key = t.toISOString().slice(0, 10); const bs = await db.doc('meta/botState').get(); const b = bs.exists ? bs.data() : {};
+    const key = t.toISOString().slice(0, 10); if (doneAlready('lastBackup', key)) return; const bs = await db.doc('meta/botState').get(); const b = bs.exists ? bs.data() : {};
     if (b.lastBackup === key) return;
+    if (Date.now() < backupRetryAt) return;
     await db.doc('meta/botState').set({ lastBackup: key }, { merge: true });
     const full = t.getUTCDay() === 0 || !b.lastFullBackup || (Date.parse(key) - Date.parse(b.lastFullBackup)) >= 7 * 864e5;
-    await sendBackup(key, full);
+    try { await sendBackup(key, full); }
+    catch (e) {   // yuborilmagan zaxira «yuborildi» deb qolmasin: 20 daqiqadan keyin yana uriniladi
+      backupRetryAt = Date.now() + 20 * 60e3;
+      await db.doc('meta/botState').set({ lastBackup: '' }, { merge: true });
+      throw e;
+    }
   } catch (e) { console.error('backup', e.message); }
 }, 60e3);
 
@@ -600,7 +623,7 @@ setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 10) return;
     const st = await settings(); const day = st.invDay == null ? 1 : Number(st.invDay) || 0; if (!day || t.getUTCDate() !== day) return;
-    const key = t.toISOString().slice(0, 7); const bs = await db.doc('meta/botState').get();
+    const key = t.toISOString().slice(0, 7); if (doneAlready('lastInvRemind', key)) return; const bs = await db.doc('meta/botState').get();
     if (bs.exists && bs.data().lastInvRemind === key) return;
     await db.doc('meta/botState').set({ lastInvRemind: key }, { merge: true });
     const m0 = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) - 5 * 3600e3;
@@ -689,7 +712,7 @@ for (const [col, label] of [['expenses', 'Xarajat'], ['payments', "To'lov"]]) {
   }, e => console.error(col + ' alerts', e.message));
 }
 
-async function allProducts() { return (await db.collection('products').get()).docs.map(d => ({ id: d.id, ...d.data() })); }
+async function allProducts() { return stockReady ? [...prodMap.values()] : (await db.collection('products').get()).docs.map(d => ({ id: d.id, ...d.data() })); }
 async function sendProductList(chat) {
   const prods = await allProducts(), act = prods.filter(p => !p.archived), dups = dupGroups(act).length;
   const fd = new FormData();
@@ -738,6 +761,8 @@ setInterval(async () => {
     await notifyAdmins(`📦 <b>Ombor ogohlantirishi</b>\n${LINE}${out.length ? `\n🔴 <b>Tugadi:</b>\n${out.map(x => `   • ${esc(x.name)}`).join('\n')}` : ''}${low.length ? `\n🟡 <b>Kam qoldi:</b>\n${low.map(x => `   • ${esc(x.name)} — ${x.q} dona (chegara ${x.min})`).join('\n')}` : ''}\n\nKassada «Buyurtma ro'yxati» tugmasi yetkazib beruvchiga yuborish uchun ro'yxat tuzib beradi.`);
   } catch (e) { console.error('stock notify', e.message); }
 }, 180e3);
+// Do'kon sahifasi (katalog.js) va marketpleys sinxroni uchun: xotiradagi tovarlar. Hali yuklanmagan bo'lsa — null.
+CFG.live = () => (stockReady && M.settings.ready() ? { products: prodMap, settings: M.settings.peek() } : null);
 
 // ---------- Avtomatik mijoz xabarlari (kassadagi «Aksiya va mijozlar» → «Avtomatik xabarlar») ----------
 // Har kuni 11:00 dan keyin bir marta: «mahsulotingiz tugayapti» va «sizni sog'indik». Chegirma mijoz yozuviga
@@ -747,7 +772,7 @@ setInterval(async () => {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 11) return;
     const st = await settings(); const rf = st.refill || {}, wb = st.winback || {};
     if (!rf.on && !wb.on) return;
-    const key = t.toISOString().slice(0, 10); const bs = await db.doc('meta/botState').get();
+    const key = t.toISOString().slice(0, 10); if (doneAlready('lastAutoMsg', key)) return; const bs = await db.doc('meta/botState').get();
     if (bs.exists && bs.data().lastAutoMsg === key) return;
     await db.doc('meta/botState').set({ lastAutoMsg: key }, { merge: true });
     const shop = st.shopName || BRAND(), now = Date.now(), D = 864e5;
@@ -791,7 +816,7 @@ setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCHours() < 12) return;
     const st = await settings(); const dr = st.debtRemind || {}; if (!dr.on) return;
-    const key = t.toISOString().slice(0, 10); const bs = await db.doc('meta/botState').get();
+    const key = t.toISOString().slice(0, 10); if (doneAlready('lastDebtRemind', key)) return; const bs = await db.doc('meta/botState').get();
     if (bs.exists && bs.data().lastDebtRemind === key) return;
     await db.doc('meta/botState').set({ lastDebtRemind: key }, { merge: true });
     const every = Math.max(3, Number(dr.days) || 7) * 864e5, min = Math.max(0, Number(dr.min) || 10000), now = Date.now();
@@ -834,9 +859,9 @@ async function dailyVoiceText() {
   const tot = sum(T, 'total'), ytot = sum(Y, 'total'), pct = ytot ? Math.round((tot - ytot) / ytot * 100) : null;
   const byP = {}; T.forEach(s => (s.items || []).forEach(i => { byP[i.name] = (byP[i.name] || 0) + (Number(i.qty) || 0); }));
   const top = Object.entries(byP).sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => x[0]);
-  const prods = (await db.collection('products').get()).docs.map(d => d.data()).filter(p => !p.archived);
+  const prods = (await allProducts()).filter(p => !p.archived);
   const low = prods.filter(p => Number(p.qty) <= (p.min == null ? 3 : Number(p.min) || 0)).length;
-  const cdebt = (await db.collection('clients').get()).docs.reduce((x, d) => x + Math.max(0, Number(d.data().debt) || 0), 0);
+  const cdebt = (await M.clients.entries()).reduce((x, [, c]) => x + Math.max(0, Number(c.debt) || 0), 0);
   const rets = (await db.collection('returns').where('ts', '>=', a).get()).docs.map(d => d.data()).filter(r => r.ts < b);
   const st = await settings();
   const L = [`Assalomu alaykum. ${st.shopName || BRAND()} do'konining bugungi hisoboti.`];
@@ -962,7 +987,7 @@ setInterval(async () => {
   try {
     const t = new Date(Date.now() + 5 * 3600e3); if (t.getUTCDate() !== 1 || t.getUTCHours() * 60 + t.getUTCMinutes() < 570) return;
     let y = t.getUTCFullYear(), m = t.getUTCMonth() - 1; if (m < 0) { m = 11; y--; }
-    const key = `${y}-${m + 1}`; const bs = await db.doc('meta/botState').get();
+    const key = `${y}-${m + 1}`; if (doneAlready('lastMonthRep', key)) return; const bs = await db.doc('meta/botState').get();
     if (bs.exists && bs.data().lastMonthRep === key) return;
     await db.doc('meta/botState').set({ lastMonthRep: key }, { merge: true });
     await notifyAdmins(await monthlyReport(y, m));
@@ -1031,10 +1056,37 @@ async function setupMenus() {
   }
 }
 
+// Xabarni qayta ishlab bo'lmasa, mijoz javobsiz qolmasin (har chatga 10 daqiqada ko'pi bilan bir marta).
+const sorryAt = new Map();
+async function sorry(m) {
+  if (!m.chat || m.chat.type !== 'private' || Date.now() - (sorryAt.get(m.chat.id) || 0) < 600e3) return;
+  sorryAt.set(m.chat.id, Date.now());
+  await send(m.chat.id, "⚠️ Hozir botda texnik nosozlik bor. Iltimos, birozdan keyin shu xabarni qayta yuboring.");
+}
+
+// Rahbarga ogohlantirish: bot xabarlarga javob bera olmayapti (soatiga ko'pi bilan bir marta).
+let alertedAt = 0;
+async function alertAdmins(e) {
+  if (Date.now() - alertedAt < 3600e3) return;
+  alertedAt = Date.now();
+  const ids = (M.admins.peek() || {}).ids || [];   // limit tugaganda o'qib bo'lmaydi — faqat xotiradagi nusxadan
+  const quota = e && e.code === 8;
+  for (const id of ids) await send(id, `🚨 <b>Bot mijozlarga javob bera olmayapti</b>\n${quota
+    ? "Bazaning bepul kunlik limiti tugadi. U har kuni 13:00 da (yozda 12:00 da) yangilanadi."
+    : 'Xato: ' + esc(String((e && e.message) || e).slice(0, 200))}`);
+}
+
+const RETRY_MS = Number(process.env.RETRY_MS) || 5000;
 async function main() {
   if (!TOKEN) { console.log(LOG + "bot tokeni yo'q — faqat kassa serveri (kirish, sessiyalar) ishlaydi"); return; }
-  const me = await tg('getMe');
-  if (!me.ok) { console.error(LOG + 'BOT_TOKEN noto\'g\'ri: Telegram uni qabul qilmadi.'); return; }
+  // Telegram yoki tarmoq bir lahza javob bermasa ham bot butunlay o'chib qolmasin: ulanguncha qayta uriniladi.
+  let me;
+  while (!(me = await tg('getMe')).ok) {
+    if (CFG.stopped) return;
+    const bad = me.error_code === 401 || me.error_code === 404;
+    if (bad) console.error(LOG + 'BOT_TOKEN noto\'g\'ri: Telegram uni qabul qilmadi.');
+    await sleep(bad ? 300e3 : RETRY_MS);
+  }
   console.log(LOG + 'Bot ishga tushdi: @' + me.result.username);
   if (SHOP_ID) await db.doc('meta/botInfo').set({ username: me.result.username, ts: Date.now() }, { merge: true }).catch(() => {});
   const wh = await tg('getWebhookInfo');
@@ -1044,8 +1096,9 @@ async function main() {
   while (!CFG.stopped) {
     const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }).catch(() => null);
     if (!r || !r.ok) { if (r && r.error_code === 409) console.error(LOG + '409: botni boshqa dastur ham o\'qiyapti'); await sleep(5000); continue; }
+    CFG.polledAt = Date.now();
     if (!active()) { offset = r.result.length ? r.result[r.result.length - 1].update_id + 1 : offset; await sleep(60e3); continue; }
-    for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => console.error('msg', e)); else if (up.callback_query) onCallback(up.callback_query).catch(e => console.error('cb', e)); }
+    for (const up of r.result) { offset = up.update_id + 1; if (up.message) onMessage(up.message).catch(e => { console.error('msg', e); alertAdmins(e).catch(() => {}); return sorry(up.message); }); else if (up.callback_query) onCallback(up.callback_query).catch(e => console.error('cb', e)); }
   }
 }
 main().catch(e => console.error(LOG + 'bot to\'xtadi:', e.message));

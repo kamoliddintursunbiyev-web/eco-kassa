@@ -130,12 +130,13 @@ export async function syncYandex(cfg, products, { fetchFn = fetch, dry = false }
 
 /** Bitta do'kon uchun bir marta sinxron. db — shu do'kon ichidagi Firestore (scoped). Natija meta/market ga yoziladi.
     Yandex bilinmagan SKU'larni rad etsa, xato xabari holatda ko'rinadi (kartochka Yandex'da bo'lishi shart). */
-export async function syncShop(db, { fetchFn = fetch, log = console } = {}) {
+export async function syncShop(db, { fetchFn = fetch, log = console, live = () => null } = {}) {
   const keyDoc = await db.doc('private/market').get();
   const cfg = keyDoc.exists ? keyDoc.data() : {};
   const on = { uzum: !!(cfg.uzum && cfg.uzum.on), yandex: !!(cfg.yandex && cfg.yandex.on) };
   if (!on.uzum && !on.yandex) return null;
-  const products = (await db.collection('products').get()).docs.map(d => d.data());
+  const L = live();
+  const products = L ? [...L.products.values()] : (await db.collection('products').get()).docs.map(d => d.data());
   const status = { ts: Date.now() };
   for (const [name, fn] of [['uzum', syncUzum], ['yandex', syncYandex]]) {
     if (!on[name]) continue;

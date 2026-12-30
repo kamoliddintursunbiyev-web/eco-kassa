@@ -9,6 +9,7 @@ import admin from 'firebase-admin';
 import { randomBytes } from 'node:crypto';
 import { syncShop } from './market.js';
 import { startHub, redeemClaim } from './hub.js';
+import { katalogHandler } from './katalog.js';
 import { scoped, slug, validateSignup, platformCommand, platformCallback, shopsKeyboard, shopCard, remindStage, daysLeft } from './platform.js';
 
 const SA = (process.env.FIREBASE_SA || '').trim();
@@ -67,7 +68,7 @@ function marketSoon(id, ms = 5000) {
   clearTimeout(marketTimers.get(id));
   marketTimers.set(id, setTimeout(() => {
     const cfg = globalThis.__ECO.shops.get(id);
-    if (cfg && shopActive(id)) syncShop(cfg.db).catch(e => console.error(`[${id}] market`, e.message));
+    if (cfg && shopActive(id)) syncShop(cfg.db, { live: () => (cfg.live ? cfg.live() : null) }).catch(e => console.error(`[${id}] market`, e.message));
   }, ms));
 }
 function marketWatch(id) {
@@ -239,5 +240,8 @@ root.collection('shops').onSnapshot(snap => {
     }, e => console.error(`[${id}] bot listener`, e.message));
   }
 }, e => console.error('shops listener', e.message));
-// Yagona boshqaruv paneli (Eco bot) uchun API — faqat HUB_KEY qo'yilgan bo'lsa.
-startHub(root, { siteUrl: KASSA_URL });
+// Ochiq HTTP: do'kon sahifasining tovarlar ro'yxati (katalog.js). Yagona boshqaruv paneli API'si — faqat HUB_KEY qo'yilgan bo'lsa.
+// /health: asosiy bot 5 daqiqadan beri Telegramdan yangilik ololmasa 503 qaytadi — tashqi kuzatuvchi shundan biladi.
+const startedAt = Date.now();
+const alive = () => Date.now() - (globalThis.__ECO.shops.get('')?.polledAt || startedAt) < 5 * 60e3;
+startHub(root, { siteUrl: KASSA_URL, alive, open: katalogHandler(id => { const c = globalThis.__ECO.shops.get(id); return c && c.live && shopActive(id) ? c.live() : null; }) });
