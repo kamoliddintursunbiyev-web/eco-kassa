@@ -48,12 +48,12 @@ function fakeDb(seed, { quota = false } = {}) {
 let seq = 0;
 async function startBot(seed, opt) {
   const id = "sinov" + ++seq, db = fakeDb({ "meta/settings": { shopName: "Eco Aroma" }, "meta/botAdmins": { ids: [1], info: {} }, ...seed }, opt);
-  const sent = [], queue = []; let wake;
+  const sent = [], queue = []; let wake, down = opt?.down || 0;
   const cfg = { id, token: "1234567:" + "A".repeat(35), db, shopUrl: "https://s/", kassaUrl: "https://k/", stopped: false, name: "", blocked: false, activeUntil: Date.now() + 1e9 };
   globalThis.__ECO = { admin: { firestore: { FieldValue: { delete: () => null } } }, shops: new Map([[id, cfg]]), platformAdmins: [] };
   globalThis.fetch = async (url, o) => {
     const m = String(url).split("/").pop(), b = JSON.parse(o.body), ok = (result) => ({ json: async () => ({ ok: true, result }) });
-    if (m === "getMe") { if (opt?.down-- > 0) throw new Error("fetch failed"); return ok({ username: "x" }); }
+    if (m === "getMe") { if (down-- > 0) throw new Error("fetch failed"); return ok({ username: "x" }); }
     if (m === "getWebhookInfo") return ok({ url: "" });
     if (m === "getUpdates") { if (!queue.length) await new Promise((r) => { wake = r; }); return ok(queue.splice(0)); }
     if (m === "sendMessage") sent.push(b);
