@@ -56,6 +56,10 @@ Keyin `index.html` va `shop.html` bilan birga commit qiling. Telefonlar yangi ve
   dona; bo'lmasa — tovar rangidan gradient) va qadoqdagi 2-3 afzallik yozuvi (`bot/assets/GolosText.ttf`, OFL). Tugmalar:
   «Shu rasm», «Boshqa fon», «Yozuvni o'zgartirish», «Oddiy oq fon». Kod: `bot/photoai.js`, `bot/photo.js` (`designPhoto`).
   O'z kaliti yo'q do'konlarga AI fon kuniga `AI_FREE_PHOTO_BG` (3) ta.
+- **Bor tovarga rasm qo'yish** (`/surat` yoki «🖼 Rasm qo'yish», faqat rahbar): tovar kodi (rasm/raqam) yoki nomi bilan topiladi, keyin surati
+  yuboriladi. Bot fonni kesib ko'rsatadi, tasdiqlangach faqat `img`/`imgClean` yoziladi (`products` va, bo'lsa, `catalog` nusxasi) —
+  narx, son va kodlar o'zgarmaydi, AI so'rov ketmaydi. Rasm 300 px qilib saqlanadi: do'kon sahifasi hamma tovarni birga yuklaydi.
+  «Yangi tovar» oqimida bor tovar chiqsa ham shu tugma taklif qilinadi. Qoralama: `botDrafts/surat_{tgId}`.
 - **Bor tovarga kod qo'shish** (`/kod` yoki «🔢 Kod qo'shish», faqat rahbar): tovarni hozirgi kodi (rasm/raqam) yoki nomi bilan topib,
   yangi kodini qo'shadi. Kod boshqa tovarda bo'lsa — rad etiladi. Kassa, sotuv va marketpleyslar tovarni har qaysi kodi bilan topadi.
 - **Rasxod** (`/rasxod` yoki «💸 Rasxod», faqat rahbar): summa, turi, qayerdan to'langani va izoh so'raladi,

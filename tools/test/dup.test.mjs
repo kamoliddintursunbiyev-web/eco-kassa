@@ -173,7 +173,7 @@ test("chat: AI o'qigan nom bor tovarniki bo'lsa — so'raydi, «Ha, shu» qo'shm
   await h.msg(photo);
   await h.cb("np:ok");
   assert.match(h.last().text, /Shu nomli tovar kassada bor/);
-  assert.deepEqual(kbData(h.last()).slice(0, 2), ["np:twin_yes", "np:twin_no"]);
+  assert.deepEqual(kbData(h.last()).slice(0, 3), ["np:twin_yes", "sr:tw:b", "np:twin_no"]);
   await h.cb("np:twin_yes");
   assert.equal(h.draft(), undefined);
   assert.match(h.last().text, /Qo'shilmadi/);
